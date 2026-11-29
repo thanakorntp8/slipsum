@@ -388,7 +388,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 37 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 38 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -481,6 +481,11 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
       </div>
     </div>
     <div id="split-box" hidden style="display:grid;gap:8px">
+      <details id="mg-box" class="net-box"><summary>🧾 จ่ายหลายสลิปแต่เป็นบิลเดียว? รวมก่อนหาร</summary>
+        <span style="font-size:13px;color:var(--muted)">ติ๊กสลิปอื่นที่เป็นบิลเดียวกัน (ช่วง 1 วัน)</span>
+        <div id="mg-list" class="rf-list"></div>
+        <div id="mg-info" class="rf-sum"></div>
+      </details>
       <div class="fields">
         <label class="f">หารเท่ากันกี่คน<input id="f-split" type="number" min="1" step="1" inputmode="numeric"></label>
         <label class="f">หรือ ส่วนของเรา (บาท)<input id="f-mine" inputmode="decimal" autocomplete="off" placeholder="เช่น 130"></label>
@@ -540,6 +545,10 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
     <p class="hint">ใส่ 0 หรือเว้นว่าง ถ้าไม่อยากใช้งบ</p>
     <label class="f">ชื่อ-นามสกุลของฉัน (โอนให้ชื่อนี้ = ไม่นับ)<input id="s-name" autocomplete="off" placeholder="เช่น ธนกร พวงดี"></label>
     <div>
+      <div style="font-size:12.5px;color:var(--muted);margin-bottom:4px">สีของหมวด <small>(แตะหมวดเพื่อเปลี่ยนสี)</small></div>
+      <div id="s-colors" class="cc-list"></div>
+    </div>
+    <div>
       <div style="font-size:12.5px;color:var(--muted);margin-bottom:4px">หมวดที่เพิ่มเอง</div>
       <div id="s-cats"></div>
       <p class="hint" style="margin:6px 0 0">เพิ่มหมวดใหม่ได้ตอนแก้ไขรายการ กด “+ หมวดใหม่” ใต้รายชื่อหมวด ลบหมวดแล้ว รายการในหมวดนั้นจะย้ายไป “อื่นๆ”</p>
@@ -575,13 +584,19 @@ const BASE_IN = [
   { id: "in-refund", name: "เงินคืนค่าหาร",  color: "var(--c-food)",    type: "in" },
   { id: "in-other", name: "รายรับอื่น",      color: "var(--c-other)",   type: "in" },
 ];
-const CC_COLORS = ["#4fd1c5", "#a78bfa", "#f472b6", "#facc15", "#60a5fa", "#fb923c", "#34d399", "#f87171"];
+const CC_COLORS = ["#4fd1c5", "#a78bfa", "#f472b6", "#facc15", "#60a5fa", "#fb923c", "#34d399", "#f87171",
+  "#22d3ee", "#818cf8", "#e879f9", "#fde047", "#38bdf8", "#fdba74", "#86efac", "#fca5a5",
+  "#14b8a6", "#8b5cf6", "#db2777", "#ca8a04", "#2563eb", "#ea580c", "#16a34a", "#dc2626",
+  "#d9f99d", "#c4b5fd", "#a3a3a3", "#f5f5f4", "#78716c", "#0ea5e9", "#be123c", "#65a30d"];
 let CATS_OUT = BASE_OUT, CATS_IN = BASE_IN, CAT = {};
 // หมวดพื้นฐาน + หมวดที่ผู้ใช้เพิ่มเอง ("อื่นๆ" อยู่ท้ายสุดเสมอ)
 function rebuildCats() {
   const cu = (state && state.settings && state.settings.customCats) || [];
   CATS_OUT = [...BASE_OUT.filter(c => c.id !== "other"), ...cu.filter(c => c.type === "out"), BASE_OUT.find(c => c.id === "other")];
   CATS_IN = [...BASE_IN.filter(c => c.id !== "in-other"), ...cu.filter(c => c.type === "in"), BASE_IN.find(c => c.id === "in-other")];
+  const cc = (state && state.settings && state.settings.catColors) || {};   // สีที่ผู้ใช้เปลี่ยนเอง
+  const paint = c => cc[c.id] ? { ...c, color: cc[c.id] } : c;
+  CATS_OUT = CATS_OUT.map(paint); CATS_IN = CATS_IN.map(paint);
   CAT = Object.fromEntries([...CATS_OUT, ...CATS_IN].map(c => [c.id, c]));
 }
 function addCustomCat(name, type, color) {
@@ -654,12 +669,12 @@ function prevYm(ym) { let [y, m] = ym.split("-").map(Number); m--; if (!m) { m =
 const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
 // จ่ายแทนคนอื่นด้วยเงินที่เขาให้มา (passFrom = รายรับที่ใช้จ่าย): ไม่นับทั้งสองฝั่ง คิดแค่ส่วนต่าง
 let passIn = new Map(), passOut = new Map();
-const isOut = i => i.type !== "in" && !i.excluded && passOut.get(i.id) !== 0;
+const isOut = i => i.type !== "in" && !i.excluded && !i.mergedInto && passOut.get(i.id) !== 0;
 // เงินคืน 1 ก้อนจับคู่ได้หลายรายจ่าย (refundAlloc = [{id, amt}]) ส่วนที่เกินยอดที่จับคู่ (เช่น ทิป) นับเป็นรายรับ
 const allocOf = i => i.refundAlloc && i.refundAlloc.length ? i.refundAlloc : i.refundOf ? [{ id: i.refundOf, amt: i.amount }] : [];
 const isRefund = i => i.type === "in" && !i.excluded && i.cat === "in-refund" && allocOf(i).length > 0;
 const refundExtra = i => isRefund(i) ? Math.max(0, Math.round((i.amount - allocOf(i).reduce((s, a) => s + a.amt, 0)) * 100) / 100) : 0;
-const isIn = i => i.type === "in" && !i.excluded && passIn.get(i.id) !== 0 && (i.cat !== "in-refund" || refundExtra(i) > 0);
+const isIn = i => i.type === "in" && !i.excluded && !i.mergedInto && passIn.get(i.id) !== 0 && (i.cat !== "in-refund" || refundExtra(i) > 0);
 let refundMap = new Map();
 function buildRefunds() { refundMap = new Map(); state.items.forEach(i => { if (isRefund(i)) allocOf(i).forEach(a => refundMap.set(a.id, (refundMap.get(a.id) || 0) + a.amt)); }); buildPass(); }
 function passIns(x) { return (x.passFrom || []).map(id => state.items.find(i => i.id === id)).filter(i => i && i.type === "in" && !i.excluded); }
@@ -1073,7 +1088,7 @@ function renderOwe() {
   $("owe-list").innerHTML = named.map(p => { const k = L.indexOf(p), open = oweOpen === p.name;
     return `<div class="owe-p" data-k="${k}">
       <div class="owe-top" data-tog="${k}"><span class="av">${esc(p.name.slice(0, 1))}</span><b>${esc(p.name)}<small>${p.bills.length} บิล · แตะเพื่อบันทึกว่าคืนแล้ว</small></b><span class="amt">฿${fmt(p.total)}</span><button type="button" class="btn small" data-copy="${k}">ทวง</button></div>
-      ${open ? `<div class="owe-x">${p.bills.map((b, j) => `<label class="rf-row on"><input type="checkbox" data-ob="${j}" checked><span>${esc(billName(b.x))}<small>${thaiDate(b.x.date)} · จ่าย ฿${fmt(b.x.amount)}</small></span><span>฿${fmt(b.amt)}</span></label>`).join("")}
+      ${open ? `<div class="owe-x"><div class="dbt-row" style="grid-template-columns:1fr auto"><input data-rn="${k}" value="${esc(p.name)}" autocomplete="off" aria-label="แก้ชื่อ"><button type="button" class="btn small" data-rngo="${k}">แก้ชื่อ</button></div>${p.bills.map((b, j) => `<label class="rf-row on"><input type="checkbox" data-ob="${j}" checked><span>${esc(billName(b.x))}<small>${thaiDate(b.x.date)} · จ่าย ฿${fmt(b.x.amount)}</small></span><span>฿${fmt(b.amt)}</span></label>`).join("")}
         <button type="button" class="btn" data-paid="${k}">บันทึกว่า${esc(p.name)}คืนแล้ว ฿${fmt(p.total)}</button>
         <p class="hint" style="margin:0">ติ๊กออกได้ถ้าคืนมาแค่บางบิล</p>
         <details class="net-box"${oweNetOpen ? " open" : ""}><summary>🔁 ${esc(p.name)}ก็จ่ายแทนเราไปด้วย? หักลบกันตรงนี้</summary>
@@ -1109,6 +1124,14 @@ $("owe-list").addEventListener("click", async e => {
   if (dn) { const id = dn.dataset.done;
     if (oweArm !== id || Date.now() - oweT > 3000) { oweArm = id; oweT = Date.now(); dn.textContent = "แตะอีกครั้ง"; return; }
     oweArm = ""; const un = oweL.find(p => !p.name); markRepaid("", un.bills.filter(b => b.x.id === id)); return; }
+  const rn = e.target.closest("[data-rngo]");
+  if (rn) { const p = oweL[+rn.dataset.rngo], nv = rn.closest(".owe-p").querySelector("[data-rn]").value.replace(/[:|]/g, "").trim();
+    if (!nv || nv === p.name) return;
+    state.items.forEach(i => {
+      (i.debtors || []).forEach(d => { if (d.name === p.name) d.name = nv; });
+      if (i.friend === p.name) { i.friend = nv; if (i.cat === "in-refund" && i.to === p.name) i.to = nv; }
+    });
+    oweOpen = nv; save(); render(); toast(`เปลี่ยนชื่อ “${p.name}” เป็น “${nv}” แล้ว`); return; }
   const ng = e.target.closest("[data-netgo]");
   if (ng) { const p = oweL[+ng.dataset.netgo], box = ng.closest(".owe-p"), { X, off, pay } = netCalc(box, p);
     if (!X) return toast(`ใส่ยอดที่${p.name}จ่ายแทนเราก่อน`);
@@ -1203,8 +1226,8 @@ const refLike = (a, b) => !!(a && b && a.length >= 10 && b.length >= 10 && (a ==
 function findDup(p, sameImg) {
   return state.items.find(i => !i.sample && !(sameImg && sameImg.has(i.id)) && (
     refLike(p.ref, i.ref) ||
-    (p.amount != null && i.amount === p.amount && p.date && i.date === p.date && p.balAfter != null && i.balAfter != null && Math.abs(p.balAfter - i.balAfter) < 0.005) ||
-    (p.amount != null && i.amount === p.amount && p.date && i.date === p.date && p.time && i.time === p.time &&
+    (p.amount != null && (i.mergeBase ?? i.amount) === p.amount && p.date && i.date === p.date && p.balAfter != null && i.balAfter != null && Math.abs(p.balAfter - i.balAfter) < 0.005) ||
+    (p.amount != null && (i.mergeBase ?? i.amount) === p.amount && p.date && i.date === p.date && p.time && i.time === p.time &&
      !(p.balAfter != null && i.balAfter != null && Math.abs(p.balAfter - i.balAfter) > 0.005))));
 }
 let skipped = [], report = [];
@@ -1411,7 +1434,7 @@ function cashFlow() {
   const b = state.settings.balance; let inn = 0, out = 0;
   if (!b) return { inn, out };
   state.items.forEach(i => {
-    if (i.sample || i.own || i.noCash || i.dateGuessed || !afterAnchor(i, b)) return;
+    if (i.sample || i.own || i.noCash || i.mergedInto || i.dateGuessed || !afterAnchor(i, b)) return;
     if (i.type === "in") inn += i.amount; else out += i.amount + (i.fee || 0);
   });
   return { inn, out };
@@ -1595,7 +1618,7 @@ function renderTop(outs) {
 
 const esc = s => String(s ?? "").replace(/[&<>"]/g, ch => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[ch]));
 function renderList(items) {
-  let list = items;
+  let list = items.filter(i => !i.mergedInto);   // สลิปที่รวมเข้าบิลอื่นแล้ว ไม่แสดงแยก
   if (listType !== "all") list = list.filter(i => (i.type || "out") === listType);
   if (catFilter) list = list.filter(i => i.cat === catFilter);
   if (owedOnly) list = list.filter(i => owed(i) > 0);
@@ -1621,6 +1644,7 @@ function renderList(items) {
           + (!inn && hasMine(i) ? `<span class="flag sp">ส่วนเรา ${fmt0(i.mine)} จาก ${fmt0(i.amount)}</span>` : !inn && i.split > 1 ? `<span class="flag sp">หาร ${i.split} จาก ${fmt0(i.amount)}</span>` : "")
           + (!inn && back > 0 && !hasSplit(i) ? `<span class="flag sp">คืนแล้ว ${fmt0(back)}</span>` : "")
           + (ow > 0 ? `<span class="flag">รอคืน ${Number.isInteger(ow) ? fmt0(ow) : fmt(ow)}</span>` : "")
+          + (i.mergeBase != null ? `<span class="flag sp">รวม ${state.items.filter(x => x.mergedInto === i.id).length + 1} สลิป</span>` : "")
           + (passOut.has(i.id) ? `<span class="flag sp">จ่ายแทน${esc(i.passFor || "คนอื่น")}</span>` + (passOut.get(i.id) ? `<span class="flag">เงินไม่พอ ส่วนเรา ${fmt(passOut.get(i.id))}</span>` : "") : "")
           + (passIn.has(i.id) ? '<span class="flag sp">เงินที่ให้จ่ายแทน</span>' + (passIn.get(i.id) ? `<span class="flag in">เหลือเป็นของเรา ${fmt(passIn.get(i.id))}</span>` : "") : "")
           + (i.check ? '<span class="flag">ควรตรวจ</span>' : "");
@@ -1647,6 +1671,9 @@ function openSheet(id) {
   $("f-to").value = it ? it.to : "";
   $("f-note").value = it ? it.note : "";
   $("f-ex").checked = !!(it && it.excluded);
+  editMerge = new Set(it ? state.items.filter(x => x.mergedInto === it.id).map(x => x.id) : []);
+  if (it && it.mergeBase != null) $("f-amount").value = it.mergeBase.toFixed(2);
+  $("mg-box").open = editMerge.size > 0; drawMerge();
   const linked = it && it.type === "in" ? state.items.filter(x => (x.passFrom || []).includes(it.id)) : [];
   editPass = new Set(it ? (it.type === "in" ? linked.map(x => x.id) : it.passFrom || []) : []);
   $("f-pass").checked = editPass.size > 0; $("f-pass-for").value = it ? (it.type === "in" ? (linked[0] || {}).passFor || "" : it.passFor || "") : "";
@@ -1712,8 +1739,25 @@ function syncExtra() {
   splitInfo();
 }
 const num = v => parseFloat(String(v || "").replace(/[^\d.]/g, "")) || 0;
-function formShare() {   // ส่วนของเราตามที่กรอกในฟอร์ม
-  const a = num($("f-amount").value), n = Math.max(1, parseInt($("f-split").value) || 1), m = num($("f-mine").value);
+let editMerge = new Set();
+const mergeSum = () => state.items.filter(i => editMerge.has(i.id)).reduce((s, i) => s + (i.mergeBase ?? i.amount), 0);
+function mgCands() {
+  const d0 = $("f-date").value || todayISO(), t0 = Date.parse(d0), nm = keyOf($("f-to").value || "");
+  return state.items.filter(i => i.id !== editId && i.type !== "in" && !i.sample && !i.excluded && !(i.passFrom || []).length && i.mergeBase == null
+      && (!i.mergedInto || i.mergedInto === editId) && Math.abs(Date.parse(i.date) - t0) <= 864e5)
+    .sort((a, b) => ((keyOf(b.to) === nm) - (keyOf(a.to) === nm)) || (b.date + b.time).localeCompare(a.date + a.time)).slice(0, 15);
+}
+function drawMerge() {
+  const c = mgCands();
+  $("mg-list").innerHTML = c.map(i => `<label class="rf-row${editMerge.has(i.id) ? " on" : ""}"><input type="checkbox" data-mg="${i.id}"${editMerge.has(i.id) ? " checked" : ""}><span>${esc(i.to || i.note || "รายการ")}<small>${thaiDate(i.date)}${i.time ? " " + i.time : ""}</small></span><span>฿${fmt(i.mergeBase ?? i.amount)}</span></label>`).join("") || `<p class="hint" style="margin:0">ไม่มีสลิปอื่นในวันใกล้ๆ</p>`;
+  const base = num($("f-amount").value), parts = [base, ...state.items.filter(i => editMerge.has(i.id)).map(i => i.mergeBase ?? i.amount)];
+  $("mg-info").className = "rf-sum" + (editMerge.size ? " ok" : "");
+  $("mg-info").innerHTML = editMerge.size ? `รวมบิล ${parts.map(v => "฿" + fmt(v)).join(" + ")} = <b>฿${fmt(parts.reduce((s, v) => s + v, 0))}</b><br>หารจากยอดรวมนี้ สลิปที่ติ๊กจะไม่แสดงแยกในรายการ` : "ยังไม่ได้รวม";
+  if (editMerge.size) $("mg-box").open = true;
+}
+$("mg-list").addEventListener("change", e => { const id = e.target.dataset.mg; if (!id) return; e.target.checked ? editMerge.add(id) : editMerge.delete(id); drawMerge(); splitInfo(); });
+function formShare() {   // ส่วนของเราตามที่กรอกในฟอร์ม (รวมสลิปที่รวมบิลไว้ด้วย)
+  const a = num($("f-amount").value) + mergeSum(), n = Math.max(1, parseInt($("f-split").value) || 1), m = num($("f-mine").value);
   if (m > 0 && m < a) return { a, mine: m, n: 1, set: true };
   if (n > 1 && a) return { a, mine: a / n, n, set: true };
   return { a, mine: a, n: 1, set: false };
@@ -1772,6 +1816,7 @@ $("rf-links").addEventListener("click", e => {
   save(); render(); splitInfo(); toast("ยกเลิกเงินคืนแล้ว");
 });
 $("f-amount").addEventListener("input", splitInfo);
+$("f-amount").addEventListener("input", () => { if (editMerge.size) drawMerge(); });
 $("f-split").addEventListener("input", () => { if ((parseInt($("f-split").value) || 1) > 1) $("f-mine").value = ""; splitInfo(); });
 $("f-mine").addEventListener("input", () => { if (num($("f-mine").value) > 0) $("f-split").value = 1; splitInfo(); });
 // เพื่อนคืนแล้วแต่ไม่มีสลิป: บันทึกเงินคืนจากหน้านี้ได้เลย
@@ -1890,6 +1935,12 @@ $("sheet-form").addEventListener("submit", e => {
     savedId = uid();
     state.items.push({ id: savedId, fee: 0, from: "", bank: "", ref: "", thumb: "", raw: "", sample: false, created: Date.now(), ...data });
   }
+  {   // รวมหลายสลิปเป็นบิลเดียว: ยอดของรายการหลัก = ยอดสลิปตัวเอง + สลิปที่รวม
+    const head = state.items.find(i => i.id === savedId), on = editType === "out" ? editMerge : new Set();
+    state.items.forEach(x => { if (x.id === savedId) return; if (on.has(x.id)) x.mergedInto = savedId; else if (x.mergedInto === savedId) delete x.mergedInto; });
+    if (on.size) { head.mergeBase = head.amount; head.amount = Math.round((head.amount + state.items.filter(x => on.has(x.id)).reduce((s, x) => s + (x.mergeBase ?? x.amount), 0)) * 100) / 100; }
+    else delete head.mergeBase;
+  }
   if (editType === "in") {   // ผูก/ยกเลิกผูกจากฝั่งเงินที่ได้มา: แก้ที่รายจ่ายแต่ละรายการ
     const on = $("f-pass").checked && editCat !== "in-refund", who = $("f-pass-for").value.trim();
     state.items.forEach(x => {
@@ -1911,11 +1962,28 @@ $("f-raw-copy").onclick = async () => {
   catch (e) { const s = getSelection(), rg = document.createRange(); rg.selectNodeContents($("f-raw-text")); s.removeAllRanges(); s.addRange(rg); toast("กดค้างที่ข้อความแล้วเลือกคัดลอก"); }
 };
 let delArm = 0;
+$("f-del").addEventListener("click", () => { if (Date.now() - delArm < 3000 && delArm) state.items.forEach(x => { if (x.mergedInto === editId) delete x.mergedInto; }); }, true);
 $("f-del").onclick = () => {
   if (Date.now() - delArm > 3000) { delArm = Date.now(); $("f-del").textContent = "แตะอีกครั้งเพื่อลบ"; setTimeout(() => $("f-del").textContent = "ลบรายการ", 3000); return; }
   state.items = state.items.filter(i => i.id !== editId); save(); closeSheet(); render(); toast("ลบแล้ว");
 };
 
+let colorOpen = "";
+function drawCatColors() {
+  const all = [...CATS_OUT, ...CATS_IN], css = getComputedStyle(document.documentElement);
+  const real = c => { const m = /var\((--[^)]+)\)/.exec(c.color); return m ? css.getPropertyValue(m[1]).trim() : c.color; };
+  $("s-colors").innerHTML = all.map(c => `<div class="cc-row" data-cc="${c.id}" style="cursor:pointer"><span class="dot" style="background:${c.color}"></span><span class="nm">${esc(c.name)} <small>${c.type === "in" ? "รายรับ" : "รายจ่าย"}</small></span><span style="color:var(--muted);font-size:12px">${colorOpen === c.id ? "ปิด" : "เปลี่ยนสี"}</span></div>` +
+    (colorOpen === c.id ? `<div class="swatches" style="margin:4px 0 10px">${CC_COLORS.map(x => `<button type="button" data-setc="${x}" aria-pressed="${real(c).toLowerCase() === x}" style="background:${x}"></button>`).join("")}${(state.settings.catColors || {})[c.id] ? `<button type="button" class="btn small" data-resetc="1" style="width:auto;height:auto;padding:4px 10px">สีเดิม</button>` : ""}</div>` : "")).join("");
+}
+document.addEventListener("click", e => {
+  const row = e.target.closest("#s-colors [data-cc]");
+  if (row) { colorOpen = colorOpen === row.dataset.cc ? "" : row.dataset.cc; drawCatColors(); return; }
+  const sc = e.target.closest("#s-colors [data-setc], #s-colors [data-resetc]"); if (!sc || !colorOpen) return;
+  const cc = state.settings.catColors || (state.settings.catColors = {});
+  if (sc.dataset.resetc) delete cc[colorOpen]; else cc[colorOpen] = sc.dataset.setc;
+  const cu = (state.settings.customCats || []).find(c => c.id === colorOpen); if (cu && sc.dataset.setc) { cu.color = sc.dataset.setc; delete cc[colorOpen]; }
+  rebuildCats(); save(); drawCatColors(); drawCustomCats(); render();
+});
 function drawCustomCats() {
   const cu = state.settings.customCats || [];
   $("s-cats").innerHTML = cu.length ? cu.map(c => `<div class="cc-row"><span class="dot" style="background:${c.color}"></span><span class="nm">${esc(c.name)} <small>${c.type === "in" ? "รายรับ" : "รายจ่าย"} · ${state.items.filter(i => i.cat === c.id).length} รายการ</small></span><button type="button" class="btn small danger" data-del="${c.id}">ลบ</button></div>`).join("")
@@ -1929,7 +1997,7 @@ function drawCustomCats() {
   });
 }
 function openSettings() {
-  drawCustomCats();
+  drawCustomCats(); colorOpen = ""; drawCatColors();
   $("s-budget").value = state.settings.budget ? String(state.settings.budget) : "";
   $("s-name").value = state.settings.myName || "";
   $("settings").hidden = false;
@@ -1946,11 +2014,11 @@ $("settings-form").addEventListener("submit", e => {
 });
 
 /* ============ 9) CSV: ส่งออก สำรอง นำเข้า ============ */
-const HEAD = ["วันที่", "เวลา", "ประเภท", "จำนวนเงิน", "ค่าธรรมเนียม", "ผู้รับ/ผู้โอน", "หมวด", "นับในยอด", "ธนาคาร", "เลขอ้างอิง", "บันทึก", "หารกี่คน", "ส่วนของเรา", "รหัส", "คืนค่าของรหัส", "ส่วนของเรา(กำหนดเอง)", "ใครต้องคืน", "เพื่อนที่คืน", "ไม่มีเงินโอนจริง", "จ่ายด้วยเงินจากรหัส", "จ่ายแทนใคร"];
+const HEAD = ["วันที่", "เวลา", "ประเภท", "จำนวนเงิน", "ค่าธรรมเนียม", "ผู้รับ/ผู้โอน", "หมวด", "นับในยอด", "ธนาคาร", "เลขอ้างอิง", "บันทึก", "หารกี่คน", "ส่วนของเรา", "รหัส", "คืนค่าของรหัส", "ส่วนของเรา(กำหนดเอง)", "ใครต้องคืน", "เพื่อนที่คืน", "ไม่มีเงินโอนจริง", "จ่ายด้วยเงินจากรหัส", "จ่ายแทนใคร", "รวมเข้ากับรหัส", "ยอดสลิปเดิม(รวมบิล)"];
 function toCsv(rows) {
   const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const body = rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || ""].map(q).join(","));
+    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || "", i.mergedInto || "", i.mergeBase != null ? i.mergeBase.toFixed(2) : ""].map(q).join(","));
   return [HEAD.join(","), ...body].join("\r\n");
 }
 async function saveFile(name, text) {
@@ -2077,7 +2145,7 @@ function parseCsv(text) {
 function importCsv(text) {
   const rows = parseCsv(text); if (rows.length < 2) return toast("ไฟล์นี้ไม่มีข้อมูล");
   const h = rows[0].map(s => s.trim()); const col = name => h.indexOf(name);
-  const ci = { d: col("วันที่"), t: col("เวลา"), ty: col("ประเภท"), a: col("จำนวนเงิน"), f: col("ค่าธรรมเนียม"), w: Math.max(col("ผู้รับ/ผู้โอน"), col("ผู้รับ")), c: col("หมวด"), x: col("นับในยอด"), b: col("ธนาคาร"), r: col("เลขอ้างอิง"), n: col("บันทึก"), sp: col("หารกี่คน"), id: col("รหัส"), rf: col("คืนค่าของรหัส"), mi: col("ส่วนของเรา(กำหนดเอง)"), dt: col("ใครต้องคืน"), fr: col("เพื่อนที่คืน"), nc: col("ไม่มีเงินโอนจริง"), pf: col("จ่ายด้วยเงินจากรหัส"), pw: col("จ่ายแทนใคร") };
+  const ci = { d: col("วันที่"), t: col("เวลา"), ty: col("ประเภท"), a: col("จำนวนเงิน"), f: col("ค่าธรรมเนียม"), w: Math.max(col("ผู้รับ/ผู้โอน"), col("ผู้รับ")), c: col("หมวด"), x: col("นับในยอด"), b: col("ธนาคาร"), r: col("เลขอ้างอิง"), n: col("บันทึก"), sp: col("หารกี่คน"), id: col("รหัส"), rf: col("คืนค่าของรหัส"), mi: col("ส่วนของเรา(กำหนดเอง)"), dt: col("ใครต้องคืน"), fr: col("เพื่อนที่คืน"), nc: col("ไม่มีเงินโอนจริง"), pf: col("จ่ายด้วยเงินจากรหัส"), pw: col("จ่ายแทนใคร"), mi2: col("รวมเข้ากับรหัส"), mb: col("ยอดสลิปเดิม(รวมบิล)") };
   if (ci.d < 0 || ci.a < 0) return toast("ไฟล์นี้ไม่ใช่ CSV จาก SLIP฿SUM");
   if (state.items.some(i => i.sample)) state.items = state.items.filter(i => !i.sample);
   let added = 0, dup = 0;
@@ -2090,7 +2158,7 @@ function importCsv(text) {
     const found = set.find(c => c.name === g("c"));
     const cat = found ? found.id : (g("c") && addCustomCat(g("c"), type)) || (type === "in" ? "in-other" : "other");
     const gid = g("id");
-    const it = { id: gid && !state.items.some(i => i.id === gid) ? gid : uid(), date, time: g("t"), type, amount, fee: parseFloat(g("f")) || 0, to: g("w"), from: "", cat, excluded: g("x") === "ไม่นับ", bank: g("b"), ref: g("r"), note: g("n"), split: Math.max(1, parseInt(g("sp")) || 1), mine: parseFloat(g("mi")) || 0, refundOf: g("rf").split("|")[0].split(":")[0], refundAlloc: /:/.test(g("rf")) ? g("rf").split("|").map(t => { const [id, a] = t.split(":"); return { id, amt: parseFloat(a) || 0 }; }) : [], debtors: g("dt") ? g("dt").split("|").map(t => { const k = t.lastIndexOf(":"); return { name: t.slice(0, k), amt: parseFloat(t.slice(k + 1)) || 0 }; }).filter(d => d.name) : [], friend: g("fr"), noCash: g("nc") === "ใช่", passFrom: g("pf") ? g("pf").split("|") : [], passFor: g("pw"), thumb: "", raw: "", check: false, sample: false };
+    const it = { id: gid && !state.items.some(i => i.id === gid) ? gid : uid(), date, time: g("t"), type, amount, fee: parseFloat(g("f")) || 0, to: g("w"), from: "", cat, excluded: g("x") === "ไม่นับ", bank: g("b"), ref: g("r"), note: g("n"), split: Math.max(1, parseInt(g("sp")) || 1), mine: parseFloat(g("mi")) || 0, refundOf: g("rf").split("|")[0].split(":")[0], refundAlloc: /:/.test(g("rf")) ? g("rf").split("|").map(t => { const [id, a] = t.split(":"); return { id, amt: parseFloat(a) || 0 }; }) : [], debtors: g("dt") ? g("dt").split("|").map(t => { const k = t.lastIndexOf(":"); return { name: t.slice(0, k), amt: parseFloat(t.slice(k + 1)) || 0 }; }).filter(d => d.name) : [], friend: g("fr"), noCash: g("nc") === "ใช่", passFrom: g("pf") ? g("pf").split("|") : [], passFor: g("pw"), ...(g("mi2") ? { mergedInto: g("mi2") } : {}), ...(g("mb") ? { mergeBase: parseFloat(g("mb")) } : {}), thumb: "", raw: "", check: false, sample: false };
     if (state.items.some(i => (it.ref && i.ref === it.ref) || (i.date === it.date && i.time === it.time && i.amount === it.amount && keyOf(i.to) === keyOf(it.to)))) { dup++; return; }
     state.items.push(it); added++;
   });
