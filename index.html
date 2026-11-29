@@ -388,7 +388,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 36 · 23 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 37 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -617,9 +617,28 @@ function load() {
   rebuildCats();
   state.items.forEach(i => { if (!i.type) i.type = "out"; if (!CAT[i.cat]) i.cat = i.type === "in" ? "in-other" : "other"; });
 }
+// รูปสลิป + ข้อความที่อ่านได้ เก็บใน IndexedDB (ที่ใหญ่กว่ามาก) ส่วนตัวเลขเก็บใน localStorage เหมือนเดิม
+const MDB = (() => { let p; return () => p || (p = new Promise((res, rej) => { const q = indexedDB.open("slipsum-media", 1); q.onupgradeneeded = () => q.result.createObjectStore("m"); q.onsuccess = () => res(q.result); q.onerror = () => rej(q.error); })); })();
+const mediaSaved = new Map(), mSig = i => (i.thumb || "").length + ":" + (i.raw || "").length;
+async function mediaPut(list) {
+  const db = await MDB();
+  await new Promise(res => { const tx = db.transaction("m", "readwrite"); list.forEach(i => tx.objectStore("m").put({ thumb: i.thumb || "", raw: i.raw || "" }, i.id)); tx.oncomplete = res; tx.onerror = res; tx.onabort = res; });
+  list.forEach(i => mediaSaved.set(i.id, mSig(i)));
+}
+async function mediaLoad() {
+  const db = await MDB();
+  const all = await new Promise(res => { const out = new Map(), c = db.transaction("m").objectStore("m").openCursor();
+    c.onsuccess = () => { const cur = c.result; if (cur) { out.set(cur.key, cur.value); cur.continue(); } else res(out); }; c.onerror = () => res(out); });
+  state.items.forEach(i => { const m = all.get(i.id); if (!m) return; if (!i.thumb) i.thumb = m.thumb; if (!i.raw) i.raw = m.raw; i.m = 1; mediaSaved.set(i.id, mSig(i)); });
+  // ลบรูปของรายการที่ถูกลบไปแล้ว
+  const ids = new Set(state.items.map(i => i.id)), gone = [...all.keys()].filter(k => !ids.has(k));
+  if (gone.length) { const tx = db.transaction("m", "readwrite"); gone.forEach(k => tx.objectStore("m").delete(k)); }
+}
 function save() {
-  try { localStorage.setItem(STORE_KEY, JSON.stringify(state)); return; } catch (e) {}
-  try { localStorage.setItem(STORE_KEY, JSON.stringify({ ...state, items: state.items.map(i => ({ ...i, thumb: "", raw: "" })) })); toast("พื้นที่เก็บรูปเต็ม จึงเก็บเฉพาะตัวเลข"); } catch (e) {}
+  const dirty = state.items.filter(i => (i.thumb || i.raw) && mediaSaved.get(i.id) !== mSig(i));
+  if (dirty.length && window.indexedDB) mediaPut(dirty).catch(() => {});
+  const lite = { ...state, items: state.items.map(i => (i.thumb || i.raw || i.m) ? { ...i, thumb: "", raw: "", m: 1 } : i) };
+  try { localStorage.setItem(STORE_KEY, JSON.stringify(lite)); } catch (e) { toast("บันทึกไม่ได้ พื้นที่ในเครื่องเต็ม · กด “สำรองข้อมูลทั้งหมด” เก็บไว้ก่อน แล้วทักพี่"); }
 }
 
 /* ============ 3) ตัวช่วยเรื่องเงินและวันที่ ============ */
@@ -2150,6 +2169,15 @@ $("selftest").onclick = selfTest;
 load();
 if (!state.items.length) seedSamples();
 render();
+(async () => {   // ย้ายรูปเก่าที่ยังฝังอยู่ใน localStorage ไป IndexedDB แล้วโหลดรูปทั้งหมดกลับมา
+  if (!window.indexedDB) return;
+  try { if (navigator.storage && navigator.storage.persist) navigator.storage.persist(); } catch (e) {}
+  try {
+    const inline = state.items.filter(i => i.thumb || i.raw);
+    if (inline.length) { await mediaPut(inline); save(); }
+    await mediaLoad();
+  } catch (e) {}
+})();
 // เช็กเวอร์ชันใหม่ทุกครั้งที่เปิดแอป (มือถือชอบจำหน้าเก่าไว้) ถ้ามีใหม่ขึ้นแถบให้แตะอัปเดต
 (async () => {
   if (!/github\.io$/.test(location.hostname)) return;
