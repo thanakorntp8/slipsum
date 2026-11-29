@@ -241,22 +241,6 @@ button:focus-visible, input:focus-visible, select:focus-visible, summary:focus-v
 .mom-hint { margin: 0; color: var(--muted); font-size: 13px; max-width: 560px; text-align: center; }
 #mom-img { width: 100%; max-width: 560px; border-radius: 16px; box-shadow: 0 6px 30px rgb(0 0 0 / .5); background: #fff; }
 .mom-actions { width: 100%; max-width: 560px; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; }
-.calc-wrap { width: 100%; max-width: 560px; display: grid; gap: 10px; padding-bottom: 130px; }
-#calc-img { max-height: 180px; justify-self: center; border-radius: 12px; border: 1px solid var(--line); cursor: zoom-in; }
-#calc-img.big { max-height: none; width: 100%; cursor: zoom-out; }
-#calc-text { width: 100%; box-sizing: border-box; font: inherit; font-size: 14px; background: #0b0b0b; color: inherit; border: 1px solid var(--line); border-radius: 12px; padding: 10px; }
-.calc-tools { display: flex; gap: 8px; flex-wrap: wrap; } .calc-tools .btn { flex: 1; }
-.calc-list { display: grid; gap: 6px; }
-.calc-row { display: grid; grid-template-columns: 26px 1fr 92px 32px; gap: 6px; align-items: center; padding: 6px 8px; border: 1px solid var(--line); border-radius: 12px; }
-.calc-row.on { border-color: var(--accent); }
-.calc-row input[type=checkbox] { width: 22px; height: 22px; accent-color: var(--accent); margin: 0; }
-.calc-row input:not([type]) , .calc-row input[inputmode] { padding: 8px; font-size: 15px; min-width: 0; }
-.calc-row input[inputmode] { text-align: right; }
-.calc-row button { background: none; border: 1px solid var(--line); border-radius: 10px; color: var(--muted); height: 36px; }
-.calc-foot { position: fixed; left: 0; right: 0; bottom: 0; background: #121212; border-top: 1px solid var(--line); padding: 10px 16px calc(12px + env(safe-area-inset-bottom, 0px)); display: grid; gap: 6px; justify-items: center; }
-.calc-sum, .calc-div { width: 100%; max-width: 560px; display: flex; align-items: center; justify-content: space-between; gap: 8px; font-size: 15px; }
-.calc-sum b { font-size: 26px; color: var(--accent); }
-.calc-div input { width: 56px; padding: 6px; text-align: center; font-size: 15px; }
 .sheet-bg { position: fixed; inset: 0; background: rgb(0 0 0 / .6); z-index: 30; display: flex; align-items: flex-end; justify-content: center; }
 .sheet { background: #121212; border: 1px solid var(--line); border-bottom: 0; width: 100%; max-width: 560px; max-height: 92%; overflow: auto; border-radius: 24px 24px 0 0; padding: 20px max(16px, env(safe-area-inset-right, 0px)) calc(20px + env(safe-area-inset-bottom, 0px)) max(16px, env(safe-area-inset-left, 0px)); display: grid; gap: 14px; }
 .sheet h3 { margin: 0; font-size: 17px; }
@@ -391,7 +375,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
       <div><span>รายรับ − รายจ่าย</span><strong id="s-net">0</strong></div>
     </div>
     <p class="explain" id="explain"></p>
-    <div class="actions"><button class="btn" id="add-manual">+ เพิ่มรายการเอง</button><button class="btn" id="open-mom">📊 สรุปให้แม่ดู</button><button class="btn" id="open-calc">🧮 คิดเงินจากใบเสร็จ</button></div>
+    <div class="actions"><button class="btn" id="add-manual">+ เพิ่มรายการเอง</button><button class="btn" id="open-mom">📊 สรุปให้แม่ดู</button><a class="btn" id="open-calc" href="https://claude.ai/artifact/JLfvJ7D3YhugELaWKxcGkV" target="_blank" rel="noopener" style="text-decoration:none">🧮 คิดเงินจากใบเสร็จ</a></div>
   </div>
 
   <section class="card" id="owe-sec" hidden>
@@ -404,7 +388,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 42 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 43 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -467,23 +451,6 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
 </div>
 
 <!-- แก้ไขรายการ -->
-<div class="mom-page" id="calc" hidden>
-  <div class="mom-bar"><button class="btn small" id="calc-close">‹ กลับ</button><b>คิดเงินจากใบเสร็จ</b><span></span></div>
-  <p class="mom-hint">“ให้ Claude อ่าน” เปิดหน้าใน claude.ai อ่านชื่อรายการได้แม่น · “อ่านในเครื่อง” ไม่ต้องใช้เน็ต แต่ชื่อมักเพี้ยน · ทั้งสองแบบไม่บันทึกลงรายการหลัก</p>
-  <div class="calc-wrap">
-    <a class="btn primary" href="https://claude.ai/artifact/JLfvJ7D3YhugELaWKxcGkV" target="_blank" rel="noopener" style="text-align:center;text-decoration:none">✨ ให้ Claude อ่านใบเสร็จ (แม่นกว่า)</a>
-    <label class="btn" for="calc-file" style="text-align:center">📷 อ่านในเครื่อง (ชื่ออาจเพี้ยน)</label><input type="file" id="calc-file" accept="image/*" hidden>
-    <p id="calc-prog" class="hint" style="margin:0;text-align:center"></p>
-    <img id="calc-img" hidden alt="ใบเสร็จ">
-    <div id="calc-check" class="rf-sum" hidden></div>
-    <div class="calc-tools" id="calc-tools" hidden><button type="button" class="btn small" id="calc-all">ติ๊กทั้งหมด</button><button type="button" class="btn small" id="calc-none">ไม่ติ๊กเลย</button><button type="button" class="btn small" id="calc-add">+ เพิ่มบรรทัด</button></div>
-    <div id="calc-list" class="calc-list"></div>
-  </div>
-  <div class="calc-foot" id="calc-foot" hidden>
-    <div class="calc-sum"><span id="calc-n"></span><b id="calc-total">฿0</b></div>
-    <div class="calc-div">หาร <input id="calc-split" type="number" min="1" value="1" inputmode="numeric"> คน = <b id="calc-each">฿0</b><button type="button" class="btn small" id="calc-copy">คัดลอก</button></div>
-  </div>
-</div>
 <div class="mom-page" id="mom" hidden>
   <div class="mom-bar"><button class="btn small" id="mom-close">‹ กลับ</button><b>สรุปให้แม่ดู</b><span></span></div>
   <p class="mom-hint">รูปนี้สร้างจากข้อมูล<span id="mom-what"></span> กด “ส่งให้แม่” แล้วเลือกไลน์ได้เลย</p>
@@ -2131,139 +2098,7 @@ function drawMom() {
 $("open-mom").onclick = async () => { $("mom").hidden = false; document.body.style.overflow = "hidden"; try { await document.fonts.ready; } catch (e) {} await drawMom(); };
 $("mom-close").onclick = () => { $("mom").hidden = true; document.body.style.overflow = ""; };
 
-/* ============ คิดเงินจากใบเสร็จ: อ่านรายการ ติ๊ก บวก หาร (ไม่บันทึกลงรายการหลัก) ============ */
-let calcRows = [], calcTotal = null;
-function parseReceipt(raw) {
-  const lines = normalize(raw).split(/\n/).map(l => l.trim()).filter(Boolean), items = []; let total = null;
-  const STD = /\d{1,3}(?:,\d{3})+[.,]\d{2}(?!\d)|\d+[.,]\d{2}(?!\d)/g;
-  const val = t => parseFloat(t.replace(/,(?=\d{3})/g, "").replace(",", "."));
-  lines.forEach(l => {
-    const flat = l.replace(/\s+/g, "");
-    if (/\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}/.test(l)) return;                 // วันเวลา
-    let ms = [...l.matchAll(STD)];
-    let price = ms.length ? val(ms[ms.length - 1][0]) : null, cut = ms.length ? ms[0].index : -1;
-    if (price == null) { const m = [...l.matchAll(/(?:^|\s|[^\d])(\d{3,6}00)(?!\d)/g)].pop(); if (m && /[ก-๙A-Za-z]/.test(l)) { price = parseInt(m[1]) / 100; cut = l.indexOf(m[1]); } }   // 7500 = 75.00 (จุดหาย)
-    if (/รวม|ทั้งห|ยอดร|total|สุทธิ|net/i.test(flat)) { const all = [...l.matchAll(/\d[\d,]*[.,\s]\d{2}(?!\d)/g)].map(m => val(m[0].replace(/\s/, "."))); if (all.length) total = Math.max(total || 0, ...all); return; }
-    if (/โอนเงิน|เงินสด|เงินทอน|ทอน|change|cash|vat|ภาษี|qty|ราคา|เลขที่|พนักงาน|โต๊ะ|ทานที่/i.test(flat)) return;
-    if (price == null || price <= 0) return;
-    const before = cut >= 0 ? l.slice(0, cut) : l;
-    const qm = before.match(/(?:^|\s)(\d{1,2})\s*$/), qty = qm ? +qm[1] : 1;
-    const name = before.replace(/(?:^|\s)\d[\d,.]*(?=\s|$)/g, " ").replace(/^\d+\s*/, "").replace(/[^ก-๙A-Za-z0-9 .\-+&()]/g, " ").replace(/\s+/g, " ").trim();
-    items.push({ name: /[ก-๙A-Za-z]{2,}/.test(name) ? name : "", qty, price, on: true });
-  });
-  // "4 x 60.00" แล้วบรรทัดถัดไปเป็นยอดรวมของรายการนั้น (240.00) → รวมเป็นบรรทัดเดียว
-  for (let k = 0; k < items.length - 1; k++) { const a = items[k], b = items[k + 1];
-    if (a.qty > 1 && Math.abs(a.qty * a.price - b.price) < 0.01) { a.price = b.price; a.name = a.name || b.name; items.splice(k + 1, 1); } }
-  return pickReceipt(items, total);
-}
-// ใช้คณิตช่วย: ยอดรวมของใบเสร็จ = ผลบวกของรายการ ลองทุกตัวเลขที่อ่านได้ว่าตัวไหนเป็นยอดรวม
-// (เช่น ฿854 ที่ ฿ ถูกอ่านเป็น 8 → 8854) แล้วเก็บเฉพาะรายการที่บวกกันได้พอดี ตัวเลขขยะทิ้งไป
-function pickReceipt(items, total) {
-  const cents = v => Math.round(v * 100);
-  const cand = new Map();
-  const addC = (v, src) => { if (v > 0 && !cand.has(cents(v))) cand.set(cents(v), src); };
-  if (total) { addC(total, -1); const t = String(Math.round(total)); if (/^8\d{2,}/.test(t)) addC(total - 8 * Math.pow(10, t.length - 1), -1); }
-  items.forEach((it, k) => { addC(it.price, k); const t = String(Math.round(it.price)); if (/^8\d{2,}/.test(t) && it.price % 1 === 0) addC(it.price - 8 * Math.pow(10, t.length - 1), k); });
-  let best = null;
-  [...cand].sort((x, y) => y[0] - x[0]).forEach(([T, src]) => {
-    if (T > 3000000) return;
-    const pool = items.map((it, k) => ({ k, c: cents(it.price) })).filter(x => x.k !== src && x.c > 0 && x.c < T).slice(0, 30);
-    let dp = new Map([[0, []]]);           // ผลรวม → รายการที่ใช้ (เก็บชุดที่ใช้หลายรายการที่สุด)
-    pool.forEach(x => { const nx = new Map(dp); dp.forEach((ks, v) => { const w = v + x.c; if (w > T) return; const o = nx.get(w); if (!o || o.length < ks.length + 1) nx.set(w, ks.concat(x.k)); }); dp = nx; });
-    const hit = dp.get(T);
-    if (hit && src >= 0 && Math.max(...hit) > src) return;   // ยอดรวมต้องอยู่ใต้รายการทั้งหมด
-    if (hit && hit.length >= 2 && (!best || hit.length > best.ks.length || (hit.length === best.ks.length && src === -1 && best.src !== -1))) best = { T, ks: hit, src };
-  });
-  if (best && best.ks.length >= Math.max(2, Math.ceil(items.length * 0.4))) {
-    const keep = new Set(best.ks);
-    return { items: items.filter((_, k) => keep.has(k)), total: best.T / 100, exact: true };
-  }
-  if (total) { const t = String(Math.round(total)), sum = items.reduce((x, i) => x + i.price, 0);
-    if (/^8\d{2,}/.test(t) && total > sum * 2) total -= 8 * Math.pow(10, t.length - 1); }      // ฿ อ่านเป็น 8
-  if (total) items = items.filter(it => it.price < total);   // ไม่ลงตัว: ตัดตัวเลขที่ใหญ่กว่ายอดรวม (น่าจะเป็นยอดรวมอ่านเพี้ยน)
-  return { items, total };
-}
-// ข้อความจาก Live Text ของไอโฟนบางทีออกมาทีละคอลัมน์ (ชื่อทั้งหมด แล้วค่อยราคาทั้งหมด)
-function parseReceiptCols(raw) {
-  const lines = normalize(raw).split(/\n/).map(l => l.trim()).filter(Boolean);
-  const STD = /^[฿B]?\s?(\d{1,3}(?:,\d{3})+|\d+)[.,](\d{2})$/;
-  const vals = [], names = []; let kwTotal = null;
-  lines.forEach((l, i) => {
-    const flat = l.replace(/\s+/g, "");
-    const m = flat.match(STD);
-    if (m) { vals.push({ v: parseFloat(m[1].replace(/,/g, "") + "." + m[2]), i }); return; }
-    if (/รวม|ทั้งหมด|total|สุทธิ/i.test(flat)) { const n = flat.match(/(\d[\d,]*)[.,](\d{2})/); if (n) kwTotal = parseFloat(n[1].replace(/,/g, "") + "." + n[2]); return; }
-    if (/[ก-๙A-Za-z]{2,}/.test(l) && !/\d{1,2}[-\/]\d{1,2}[-\/]\d{2,4}|\d{1,2}:\d{2}|ใบเสร็จ|เลขที่|พนักงาน|ทานที่|เวลา|สินค้า|qty|ราคา|โอนเงิน|เงินสด|ทอน|powered|enjoy|vat|ภาษี/i.test(l)) names.push({ t: l, i });
-  });
-  let best = null;   // ช่วงตัวเลขต่อเนื่องที่บวกกันได้เท่ากับตัวเลขที่อยู่ถัดลงไป (คอลัมน์ "ราคารวม")
-  for (let a = 0; a < vals.length; a++) { let s = 0;
-    for (let b = a; b < vals.length; b++) { if (b > a && vals[b].i !== vals[b - 1].i + 1) break; s += vals[b].v;   // ต้องเป็นบรรทัดติดกัน (คอลัมน์เดียวกัน)
-      const T = vals.slice(b + 1).find(x => Math.abs(x.v - s) < 0.005) || (kwTotal && Math.abs(kwTotal - s) < 0.005 ? { v: kwTotal } : null);
-      if (T && b > a && (!best || b - a > best.b - best.a)) best = { a, b, T: T.v }; } }
-  if (!best) return { items: [], total: kwTotal };
-  const pick = vals.slice(best.a, best.b + 1), n = pick.length;
-  // ชื่อ: ช่วงบรรทัดชื่อที่อยู่ก่อนตัวเลข เอาชุดท้ายสุดที่มีจำนวนเท่ารายการ
-  const before = names.filter(x => x.i < pick[0].i), nm = before.length >= n ? before.slice(before.length - n) : [];
-  return { items: pick.map((x, k) => ({ name: nm[k] ? nm[k].t : "", qty: 1, price: x.v, on: true })), total: best.T, exact: true };
-}
-function readReceiptText(raw) {
-  const L = normalize(raw).split(/\n/).map(l => l.trim()).filter(Boolean);
-  const numOnly = L.filter(l => /^[฿B]?\s?[\d,]+[.,]\d{2}$/.test(l.replace(/\s+/g, ""))).length, mixed = L.filter(l => /[ก-๙A-Za-z]{2,}/.test(l) && /\d[.,]\d{2}/.test(l)).length;
-  if (numOnly >= 3 && mixed <= 2) { const c = parseReceiptCols(raw); if (c.exact) return c; }   // ข้อความแบบทีละคอลัมน์
-  const a = parseReceipt(raw);
-  if (a.exact && a.items.length >= 2) return a;
-  const b = parseReceiptCols(raw);
-  return b.exact && b.items.length >= a.items.length ? b : a;
-}
-function calcPick(a, b) {   // เลือกผลอ่านที่ยอดรวมใกล้ยอดในใบเสร็จที่สุด
-  const sc = r => { if (r.exact) return -1000 - r.items.length; const s = r.items.reduce((t, i) => t + i.price, 0), T = r.total || b.total || a.total; return T ? Math.abs(T - s) : -r.items.length; };
-  const best = sc(a) <= sc(b) ? a : b; best.total = best.total || a.total || b.total; return best;
-}
-function calcDraw() {
-  $("calc-list").innerHTML = calcRows.map((r, k) => `<div class="calc-row${r.on ? " on" : ""}"><input type="checkbox" data-ck="${k}"${r.on ? " checked" : ""}><input data-cn="${k}" value="${esc(r.name)}" placeholder="รายการ ${k + 1}" autocomplete="off"><input data-cp="${k}" inputmode="decimal" value="${r.price ? r.price.toFixed(2) : ""}" placeholder="0.00"><button type="button" data-cx="${k}" aria-label="ลบ">×</button></div>`).join("");
-  $("calc-tools").hidden = $("calc-foot").hidden = false; calcSum();
-}
-function calcSum() {
-  const on = calcRows.filter(r => r.on), S = on.reduce((t, r) => t + (r.price || 0), 0), all = calcRows.reduce((t, r) => t + (r.price || 0), 0), n = Math.max(1, parseInt($("calc-split").value) || 1);
-  $("calc-n").textContent = `ติ๊กแล้ว ${on.length} จาก ${calcRows.length} รายการ`; $("calc-total").textContent = "฿" + fmt(S); $("calc-each").textContent = "฿" + fmt(S / n);
-  const el = $("calc-check"); el.hidden = calcTotal == null && !calcRows.length;
-  if (calcTotal != null) { const d = Math.round((calcTotal - all) * 100) / 100;
-    el.className = "rf-sum" + (Math.abs(d) < 0.005 ? " ok" : "");
-    el.innerHTML = `ยอดรวมในใบเสร็จ <b>฿${fmt(calcTotal)}</b> · อ่านได้รวม <b>฿${fmt(all)}</b><br>` + (Math.abs(d) < 0.005 ? "✓ ตรงกัน อ่านครบ" : d > 0 ? `ขาดไป ฿${fmt(d)} อาจอ่านตกไป ดูรูปแล้วกด “+ เพิ่มบรรทัด”` : `เกินมา ฿${fmt(-d)} อาจมีบรรทัดที่อ่านผิด ลองเช็กกับรูป`); }
-  else el.innerHTML = "หายอดรวมในใบเสร็จไม่เจอ เช็กตัวเลขกับรูปอีกที";
-}
-$("open-calc").onclick = () => { $("calc").hidden = false; document.body.style.overflow = "hidden"; };
-$("calc-close").onclick = () => { $("calc").hidden = true; document.body.style.overflow = ""; };
-$("calc-img").onclick = () => $("calc-img").classList.toggle("big");
-$("calc-file").addEventListener("change", async e => {
-  const f = e.target.files[0]; e.target.value = ""; if (!f) return;
-  $("calc-prog").textContent = "กำลังเปิดรูป…"; calcRows = []; calcTotal = null; $("calc-list").innerHTML = ""; $("calc-check").hidden = true;
-  try {
-    const { img, url } = await loadImage(f); $("calc-img").src = url; $("calc-img").hidden = false; $("calc-img").classList.remove("big");
-    $("calc-prog").textContent = "กำลังอ่านใบเสร็จ… (รอบแรก)";
-    const w = await getWorker(); if (!w) throw new Error("ตัวอ่านโหลดไม่ได้");
-    const a = parseReceipt((await w.recognize(toCanvas(img, Math.min(1600, Math.max(1000, img.naturalWidth))))).data.text);
-    $("calc-prog").textContent = "กำลังอ่านใบเสร็จ… (รอบสอง ปรับรูปให้ชัดขึ้น)";
-    const b = parseReceipt((await w.recognize(enhanced(img))).data.text);
-    const best = calcPick(a, b); calcRows = best.items; calcTotal = best.total;
-    $("calc-prog").textContent = calcRows.length ? `อ่านได้ ${calcRows.length} รายการ · ชื่อที่อ่านไม่ออกแก้ได้เลย` : "อ่านรายการไม่ออก กด “+ เพิ่มบรรทัด” ใส่เองได้";
-    calcDraw();
-  } catch (er) { $("calc-prog").textContent = "อ่านรูปไม่ได้: " + (er.message || er); calcDraw(); }
-});
-$("calc-list").addEventListener("input", e => { const t = e.target, n = t.dataset.cn, p = t.dataset.cp;
-  if (n != null) calcRows[+n].name = t.value; if (p != null) { calcRows[+p].price = num(t.value); calcSum(); } });
-$("calc-list").addEventListener("change", e => { const c = e.target.dataset.ck; if (c == null) return; calcRows[+c].on = e.target.checked; e.target.closest(".calc-row").classList.toggle("on", e.target.checked); calcSum(); });
-$("calc-list").addEventListener("click", e => { const x = e.target.closest("[data-cx]"); if (!x) return; calcRows.splice(+x.dataset.cx, 1); calcDraw(); });
-$("calc-all").onclick = () => { calcRows.forEach(r => r.on = true); calcDraw(); };
-$("calc-none").onclick = () => { calcRows.forEach(r => r.on = false); calcDraw(); };
-$("calc-add").onclick = () => { calcRows.push({ name: "", qty: 1, price: 0, on: true }); calcDraw(); const ins = $("calc-list").querySelectorAll("[data-cn]"); ins[ins.length - 1].focus(); };
-$("calc-split").addEventListener("input", calcSum);
 
-$("calc-copy").onclick = async () => {
-  const on = calcRows.filter(r => r.on), S = on.reduce((t, r) => t + (r.price || 0), 0), n = Math.max(1, parseInt($("calc-split").value) || 1);
-  const txt = on.map((r, k) => `• ${r.name || "รายการ " + (k + 1)} ฿${fmt(r.price || 0)}`).join("\n") + `\nรวม ฿${fmt(S)}` + (n > 1 ? ` หาร ${n} คน = คนละ ฿${fmt(S / n)}` : "");
-  try { await navigator.clipboard.writeText(txt); toast("คัดลอกแล้ว ไปวางในไลน์ได้เลย"); } catch (er) { toast("คัดลอกไม่ได้"); }
-};
 const momName = () => `สรุปใช้เงิน-${period === "week" ? curWk : curYm}.png`;
 $("mom-share").onclick = async () => {
   if (!momBlob) return;
