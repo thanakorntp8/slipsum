@@ -269,6 +269,8 @@ label.f select { font-size: 15px; }
 .net-box { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
 .net-box[open] { display: grid; } .net-box summary { cursor: pointer; font-size: 14px; color: var(--accent); }
 .net-box select { width: 100%; }
+.slip-pick { display: grid; gap: 6px; } .slip-pick .f-l { font-size: 13px; color: var(--muted); }
+.slip-pick input[type=radio] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
 .owe-act { grid-column: 1 / -1; display: flex; gap: 8px; }
 .owe-act .btn { flex: 1; }
 .owe-x { margin-top: 10px; display: grid; gap: 6px; }
@@ -388,7 +390,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 44 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 45 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -1119,6 +1121,7 @@ function renderOwe() {
     return `<div class="owe-p" data-k="${k}">
       <div class="owe-top" data-tog="${k}"><span class="av">${esc(initial(p.name))}</span><b>${esc(p.name)}<small>${p.bills.length} บิล · แตะเพื่อบันทึกว่าคืนแล้ว</small></b><span class="amt">฿${fmt(p.total)}</span><button type="button" class="btn small" data-copy="${k}">ทวง</button></div>
       ${open ? `<div class="owe-x"><div class="dbt-row" style="grid-template-columns:1fr auto"><input data-rn="${k}" value="${esc(p.name)}" autocomplete="off" aria-label="แก้ชื่อ"><button type="button" class="btn small" data-rngo="${k}">แก้ชื่อ</button></div>${p.bills.map((b, j) => `<label class="rf-row on"><input type="checkbox" data-ob="${j}" checked><span>${esc(billName(b.x))}<small>${thaiDate(b.x.date)} · จ่าย ฿${fmt(b.x.amount)}</small></span><span>฿${fmt(b.amt)}</span></label>`).join("")}
+        <div class="slip-pick"><span class="f-l">เงินที่${esc(p.name)}โอนคืนมา</span>${(sc => sc.map((i, n) => `<label class="rf-row"><input type="radio" name="sp${k}" data-sp="${i.id}"${n === 0 && slipGood(i, p) ? " checked" : ""}><span>${esc(i.to || i.from || "เงินเข้า")}<small>${thaiDate(i.date)}${i.time ? " " + i.time : ""}${isRefund(i) ? ` · เหลือให้ผูก ฿${fmt(refundExtra(i))}` : ""}</small></span><span>+฿${fmt(isRefund(i) ? refundExtra(i) : i.amount)}</span></label>`).join("") + `<label class="rf-row"><input type="radio" name="sp${k}" data-sp=""${sc.length && slipGood(sc[0], p) ? "" : " checked"}><span>ไม่มีสลิป (บันทึกเอง)<small>เช่น จ่ายเป็นเงินสด</small></span><span></span></label>`)(slipCands(p))}</div>
         <button type="button" class="btn" data-paid="${k}">บันทึกว่า${esc(p.name)}คืนแล้ว ฿${fmt(p.total)}</button>
         <p class="hint" style="margin:0">ติ๊กออกได้ถ้าคืนมาแค่บางบิล</p>
         <details class="net-box"${oweNetOpen ? " open" : ""}><summary>🔁 ${esc(p.name)}ก็จ่ายแทนเราไปด้วย? หักลบกันตรงนี้</summary>
@@ -1134,6 +1137,27 @@ function renderOwe() {
       <div class="owe-top" style="cursor:default"><span class="av none">?</span><b>ยังไม่ได้ใส่ชื่อ<small>${un.bills.length} บิล · กด “ใส่ชื่อ” ว่าใครต้องคืน</small></b><span class="amt">฿${fmt(un.total)}</span><span></span></div>
       <div class="owe-bl">${un.bills.map(b => billRow(b, `<span class="owe-act"><button type="button" class="btn small" data-name="${b.x.id}">ใส่ชื่อ</button><button type="button" class="btn small ghost" data-done="${b.x.id}">คืนแล้ว</button></span>`)).join("")}</div>
     </div>` : "");
+  const ob = $("owe-list").querySelector(".owe-x"); if (ob) passPaidLabel(ob.closest(".owe-p"), oweL[+ob.closest(".owe-p").dataset.k]);
+}
+// เงินเข้าที่น่าจะเป็นเงินเพื่อนโอนคืน: ชื่อตรงก่อน ยอดตรงก่อน ใหม่สุดก่อน
+function slipCands(p) {
+  const first = p.bills.reduce((m, b) => b.x.date < m ? b.x.date : m, "9999"), t0 = Date.parse(first) - 3 * 864e5, nk = keyOf(p.name);
+  return state.items.filter(i => i.type === "in" && !i.excluded && !i.sample && !i.noCash && !passIn.has(i.id) && Date.parse(i.date) >= t0
+      && (i.cat !== "in-refund" || !allocOf(i).length || refundExtra(i) > 0.004))
+    .map(i => ({ i, s: (nk && keyOf((i.to || "") + (i.from || "")).includes(nk) ? 4 : 0) + (Math.abs(i.amount - p.total) < 0.01 ? 2 : 0) + (i.cat === "in-refund" ? 1 : 0) }))
+    .sort((a, b) => b.s - a.s || (b.i.date + b.i.time).localeCompare(a.i.date + a.i.time)).slice(0, 8).map(x => x.i);
+}
+const slipGood = (i, p) => { const v = isRefund(i) ? refundExtra(i) : i.amount; return Math.abs(v - p.total) < 0.01 || (!!p.name && keyOf((i.to || "") + (i.from || "")).includes(keyOf(p.name))); };
+// ผูกสลิปเงินเข้าที่มีอยู่แล้ว ให้เป็นเงินคืนของบิลที่ติ๊ก (ได้ไม่เกินยอดสลิป)
+function linkRepaid(name, picks, slip) {
+  const room = isRefund(slip) ? refundExtra(slip) : slip.amount; let left = room; const add = [];
+  picks.forEach(b => { if (left < 0.005) return; const a = Math.round(Math.min(b.amt, left) * 100) / 100; add.push({ id: b.x.id, amt: a }); left -= a; });
+  if (!add.length) return toast("สลิปนี้ผูกครบแล้ว");
+  const prev = isRefund(slip) ? allocOf(slip) : [];
+  slip.cat = "in-refund"; slip.friend = slip.friend || name; slip.refundAlloc = [...prev, ...add]; slip.refundOf = slip.refundAlloc[0].id; slip.check = false;
+  const used = add.reduce((t, a) => t + a.amt, 0), want = picks.reduce((t, b) => t + b.amt, 0);
+  oweOpen = ""; save(); render();
+  toast(want - used > 0.005 ? `ผูกสลิปแล้ว ฿${fmt(used)} · ยังค้างอีก ฿${fmt(want - used)}` : left > 0.005 ? `ผูกสลิปแล้ว · ส่วนที่เกิน ฿${fmt(left)} นับเป็นรายรับ` : `ผูกสลิปของ${name}แล้ว ✓`);
 }
 function markRepaid(name, picks) {
   const amt = Math.round(picks.reduce((s, b) => s + b.amt, 0) * 100) / 100;
@@ -1175,17 +1199,25 @@ $("owe-list").addEventListener("click", async e => {
   if (pd) { const p = oweL[+pd.dataset.paid], box = pd.closest(".owe-p");
     const picks = p.bills.filter((b, j) => box.querySelector(`[data-ob="${j}"]`).checked);
     if (!picks.length) return toast("ติ๊กบิลที่เพื่อนคืนก่อน");
-    markRepaid(p.name, picks); return; }
+    const sp = box.querySelector("[data-sp]:checked"), slip = sp && sp.dataset.sp ? state.items.find(i => i.id === sp.dataset.sp) : null;
+    if (slip) linkRepaid(p.name, picks, slip); else markRepaid(p.name, picks); return; }
   const tg = e.target.closest("[data-tog]");
   if (tg) { const p = oweL[+tg.dataset.tog]; oweOpen = oweOpen === p.name ? "" : p.name; renderOwe(); }
 });
 $("owe-list").addEventListener("input", e => { const x = e.target.closest("[data-netx]"); if (!x) return; oweNetOpen = true; const box = x.closest(".owe-p"); netShow(box, oweL[+box.dataset.k]); });
+function passPaidLabel(box, p) {
+  const amt = p.bills.reduce((s, b, j) => s + (box.querySelector(`[data-ob="${j}"]`).checked ? b.amt : 0), 0), sp = box.querySelector("[data-sp]:checked");
+  const slip = sp && sp.dataset.sp ? state.items.find(i => i.id === sp.dataset.sp) : null;
+  box.querySelector("[data-paid]").textContent = slip ? `ผูกสลิป +฿${fmt(isRefund(slip) ? refundExtra(slip) : slip.amount)} กับบิลที่ติ๊ก ฿${fmt(amt)}` : `บันทึกว่า${p.name}คืนแล้ว ฿${fmt(amt)}`;
+}
 $("owe-list").addEventListener("change", e => {
+  const sp = e.target.closest("[data-sp]"); if (sp) { const box = sp.closest(".owe-p"); passPaidLabel(box, oweL[+box.dataset.k]); return; }
   const c = e.target.closest("[data-ob]"); if (!c) return;
   const box = c.closest(".owe-p"), p = oweL[+box.dataset.k];
   if (box.querySelector("[data-netx]")) netShow(box, p);
   const amt = p.bills.reduce((s, b, j) => s + (box.querySelector(`[data-ob="${j}"]`).checked ? b.amt : 0), 0);
   box.querySelector("[data-paid]").textContent = `บันทึกว่า${p.name}คืนแล้ว ฿${fmt(amt)}`;
+  passPaidLabel(box, p);
   c.closest(".rf-row").classList.toggle("on", c.checked);
 });
 
