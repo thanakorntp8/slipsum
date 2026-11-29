@@ -403,7 +403,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 39 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 40 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -2152,10 +2152,37 @@ function parseReceipt(raw) {
   // "4 x 60.00" แล้วบรรทัดถัดไปเป็นยอดรวมของรายการนั้น (240.00) → รวมเป็นบรรทัดเดียว
   for (let k = 0; k < items.length - 1; k++) { const a = items[k], b = items[k + 1];
     if (a.qty > 1 && Math.abs(a.qty * a.price - b.price) < 0.01) { a.price = b.price; a.name = a.name || b.name; items.splice(k + 1, 1); } }
+  return pickReceipt(items, total);
+}
+// ใช้คณิตช่วย: ยอดรวมของใบเสร็จ = ผลบวกของรายการ ลองทุกตัวเลขที่อ่านได้ว่าตัวไหนเป็นยอดรวม
+// (เช่น ฿854 ที่ ฿ ถูกอ่านเป็น 8 → 8854) แล้วเก็บเฉพาะรายการที่บวกกันได้พอดี ตัวเลขขยะทิ้งไป
+function pickReceipt(items, total) {
+  const cents = v => Math.round(v * 100);
+  const cand = new Map();
+  const addC = (v, src) => { if (v > 0 && !cand.has(cents(v))) cand.set(cents(v), src); };
+  if (total) { addC(total, -1); const t = String(Math.round(total)); if (/^8\d{2,}/.test(t)) addC(total - 8 * Math.pow(10, t.length - 1), -1); }
+  items.forEach((it, k) => { addC(it.price, k); const t = String(Math.round(it.price)); if (/^8\d{2,}/.test(t) && it.price % 1 === 0) addC(it.price - 8 * Math.pow(10, t.length - 1), k); });
+  let best = null;
+  [...cand].sort((x, y) => y[0] - x[0]).forEach(([T, src]) => {
+    if (T > 3000000) return;
+    const pool = items.map((it, k) => ({ k, c: cents(it.price) })).filter(x => x.k !== src && x.c > 0 && x.c < T).slice(0, 30);
+    let dp = new Map([[0, []]]);           // ผลรวม → รายการที่ใช้ (เก็บชุดที่ใช้หลายรายการที่สุด)
+    pool.forEach(x => { const nx = new Map(dp); dp.forEach((ks, v) => { const w = v + x.c; if (w > T) return; const o = nx.get(w); if (!o || o.length < ks.length + 1) nx.set(w, ks.concat(x.k)); }); dp = nx; });
+    const hit = dp.get(T);
+    if (hit && src >= 0 && Math.max(...hit) > src) return;   // ยอดรวมต้องอยู่ใต้รายการทั้งหมด
+    if (hit && hit.length >= 2 && (!best || hit.length > best.ks.length || (hit.length === best.ks.length && src === -1 && best.src !== -1))) best = { T, ks: hit, src };
+  });
+  if (best && best.ks.length >= Math.max(2, Math.ceil(items.length * 0.4))) {
+    const keep = new Set(best.ks);
+    return { items: items.filter((_, k) => keep.has(k)), total: best.T / 100, exact: true };
+  }
+  if (total) { const t = String(Math.round(total)), sum = items.reduce((x, i) => x + i.price, 0);
+    if (/^8\d{2,}/.test(t) && total > sum * 2) total -= 8 * Math.pow(10, t.length - 1); }      // ฿ อ่านเป็น 8
+  if (total) items = items.filter(it => it.price < total);   // ไม่ลงตัว: ตัดตัวเลขที่ใหญ่กว่ายอดรวม (น่าจะเป็นยอดรวมอ่านเพี้ยน)
   return { items, total };
 }
 function calcPick(a, b) {   // เลือกผลอ่านที่ยอดรวมใกล้ยอดในใบเสร็จที่สุด
-  const sc = r => { const s = r.items.reduce((t, i) => t + i.price, 0), T = r.total || b.total || a.total; return T ? Math.abs(T - s) : -r.items.length; };
+  const sc = r => { if (r.exact) return -1000 - r.items.length; const s = r.items.reduce((t, i) => t + i.price, 0), T = r.total || b.total || a.total; return T ? Math.abs(T - s) : -r.items.length; };
   const best = sc(a) <= sc(b) ? a : b; best.total = best.total || a.total || b.total; return best;
 }
 function calcDraw() {
