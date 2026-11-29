@@ -269,6 +269,10 @@ label.f select { font-size: 15px; }
 .net-box { border: 1px dashed var(--line); border-radius: 12px; padding: 10px; display: grid; gap: 8px; }
 .net-box[open] { display: grid; } .net-box summary { cursor: pointer; font-size: 14px; color: var(--accent); }
 .net-box select { width: 100%; }
+.rf-wrap { display: grid; gap: 4px; }
+.rf-ppl { display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 0 4px 4px 34px; font-size: 12.5px; color: var(--muted); }
+.rf-ppl .chip { font: inherit; font-size: 13px; border-radius: 999px; border: 1px solid var(--line); background: transparent; color: var(--fg); padding: 4px 10px; cursor: pointer; }
+.rf-ppl .chip.on { background: var(--accent); color: #11130b; border-color: var(--accent); font-weight: 600; }
 .slip-pick { display: grid; gap: 6px; } .slip-pick .f-l { font-size: 13px; color: var(--muted); }
 .slip-pick input[type=radio] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
 .owe-act { grid-column: 1 / -1; display: flex; gap: 8px; }
@@ -390,7 +394,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 45 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 46 · 30 พ.ย. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -1053,18 +1057,27 @@ function classify(p) {
 /* ============ เพื่อนยังค้าง: รวมยอดที่รอคืนแยกรายคน ============ */
 const debtorsOf = x => (x.debtors || []).filter(d => d.name && d.amt > 0);
 const friendNames = () => [...new Set(state.items.flatMap(x => debtorsOf(x).map(d => d.name)).concat(state.items.map(r => r.friend).filter(Boolean)))];
+// ยอดที่แต่ละคนยังค้างในบิลนี้ (skipId = เงินคืนที่กำลังแก้ ไม่นับ)
+// เงินคืนบอกได้ว่าเป็นของใคร 2 แบบ: a.by = {ชื่อ: ยอด} (คืนแทนหลายคน เช่น แฟนกันโอนรวม) หรือ r.friend = ทั้งก้อนเป็นของคนนั้น
+function billLeft(x, skipId) {
+  const ds = debtorsOf(x), paid = new Map(); let back = 0, skipAmt = 0;
+  state.items.forEach(r => { if (!isRefund(r)) return; const a = allocOf(r).find(a => a.id === x.id); if (!a) return;
+    if (r.id === skipId) { skipAmt += a.amt; return; } back += a.amt;
+    if (a.by) Object.entries(a.by).forEach(([n, v]) => paid.set(n, (paid.get(n) || 0) + (+v || 0)));
+    else if (r.friend) paid.set(r.friend, (paid.get(r.friend) || 0) + a.amt); });
+  let assigned = 0;
+  const left = ds.map(d => { const p = Math.min(d.amt, paid.get(d.name) || 0); assigned += p; return { name: d.name, rem: d.amt - p }; });
+  let un = Math.max(0, back - assigned);           // เงินคืนที่ไม่รู้ว่าใครโอน หักจากคนในบิลตามลำดับ
+  left.forEach(l => { const t = Math.min(l.rem, un); l.rem -= t; un -= t; });
+  left.forEach(l => { l.rem = Math.round(l.rem * 100) / 100; });
+  return { left, ow: Math.round((owed(x) + skipAmt) * 100) / 100 };
+}
 function friendLedger() {
   buildRefunds();
   const people = new Map();
   const add = (name, x, amt) => { amt = Math.round(amt * 100) / 100; if (amt < 0.01) return; const p = people.get(name) || { name, total: 0, bills: [] }; p.total += amt; p.bills.push({ x, amt }); people.set(name, p); };
   state.items.filter(x => isOut(x) && !x.sample && owed(x) > 0.004).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).forEach(x => {
-    const ds = debtorsOf(x), paid = new Map();
-    state.items.forEach(r => { if (isRefund(r) && r.friend) { const a = allocOf(r).find(a => a.id === x.id); if (a) paid.set(r.friend, (paid.get(r.friend) || 0) + a.amt); } });
-    let assigned = 0;
-    const left = ds.map(d => { const p = Math.min(d.amt, paid.get(d.name) || 0); assigned += p; return { name: d.name, rem: d.amt - p }; });
-    let un = Math.max(0, refunded(x) - assigned);           // เงินคืนที่ไม่รู้ว่าใครโอน หักจากคนในบิลตามลำดับ
-    left.forEach(l => { const t = Math.min(l.rem, un); l.rem -= t; un -= t; });
-    const ow = owed(x); let named = 0;
+    const { left, ow } = billLeft(x); let named = 0;
     left.forEach(l => { const a = Math.min(l.rem, ow - named); named += Math.max(0, a); add(l.name, x, a); });
     add("", x, ow - named);
   });
@@ -1743,6 +1756,7 @@ function openSheet(id) {
   $("f-split").value = it && it.split > 1 ? it.split : 1;
   $("f-mine").value = it && it.mine > 0 ? it.mine : "";
   editAlloc = new Map(it ? allocOf(it).map(a => [a.id, a.amt]) : []); rfFresh = !editAlloc.size;
+  editBy = new Map(it ? allocOf(it).filter(a => a.by).map(a => [a.id, new Set(Object.keys(a.by))]) : []);
   editDebtors = it && it.debtors ? it.debtors.map(d => ({ ...d })) : [];
   $("f-rf-friend").value = it ? it.friend || friendNames().find(n => keyOf(it.to + it.from).includes(keyOf(n))) || "" : "";
   drawType(); drawChips();
@@ -1903,11 +1917,19 @@ function rfAuto(quiet) {
   if (!quiet) toast(Math.abs(bs.sum - T) < 0.005 ? "เจอชุดที่รวมได้พอดี ✓" : `ใกล้สุดได้ ฿${fmt(bs.sum)} ส่วนที่เหลือนับเป็นรายรับ`);
   drawRf();
 }
+let editBy = new Map();   // บิล → Set(ชื่อเพื่อนที่เงินก้อนนี้จ่ายแทน)
+const billPeople = x => billLeft(x, editId).left.filter(l => l.rem > 0.004 || (editBy.get(x.id) || new Set()).has(l.name));
 function rfRow(c) {
-  const on = editAlloc.has(c.x.id), v = on ? editAlloc.get(c.x.id) : "";
-  return `<label class="rf-row${on ? " on" : ""}"><input type="checkbox" data-rf="${c.x.id}"${on ? " checked" : ""}>
+  const on = editAlloc.has(c.x.id), v = on ? editAlloc.get(c.x.id) : "", ppl = on ? billPeople(c.x) : [], sel = editBy.get(c.x.id) || new Set();
+  return `<div class="rf-wrap"><label class="rf-row${on ? " on" : ""}"><input type="checkbox" data-rf="${c.x.id}"${on ? " checked" : ""}>
     <span>${esc(c.x.to || c.x.note || "ไม่ทราบผู้รับ")}<small>${thaiDate(c.x.date)} · จ่าย ฿${fmt(c.x.amount)}${c.split ? ` · รอคืน ฿${fmt(c.avail)}` : ""}</small></span>
-    ${on ? `<input class="rf-amt" data-rfa="${c.x.id}" inputmode="decimal" value="${v}">` : "<span></span>"}</label>`;
+    ${on ? `<input class="rf-amt" data-rfa="${c.x.id}" inputmode="decimal" value="${v}">` : "<span></span>"}</label>
+    ${ppl.length ? `<div class="rf-ppl"><span>คืนแทนใคร:</span>${ppl.map(l => `<button type="button" class="chip${sel.has(l.name) ? " on" : ""}" data-rfp="${c.x.id}" data-n="${esc(l.name)}">${esc(l.name)} ฿${fmt(l.rem)}</button>`).join("")}</div>` : ""}</div>`;
+}
+function rfByAmt(id) {   // ยอดของบิลนี้ = ผลรวมยอดค้างของคนที่เลือก
+  const x = state.items.find(i => i.id === id), sel = editBy.get(id); if (!x || !sel || !sel.size) return;
+  const t = billLeft(x, editId).left.filter(l => sel.has(l.name)).reduce((s, l) => s + l.rem, 0);
+  editAlloc.set(id, Math.round(t * 100) / 100);
 }
 function rfSummary() {
   const T = num($("f-amount").value), S = Math.round([...editAlloc.values()].reduce((s, v) => s + v, 0) * 100) / 100, d = Math.round((T - S) * 100) / 100, el = $("f-rf-sum");
@@ -1924,16 +1946,26 @@ function drawRf() {
   rfSummary();
 }
 $("f-rf-auto").onclick = () => rfAuto(false);
+$("refund-box").addEventListener("click", e => {
+  const b = e.target.closest("[data-rfp]"); if (!b) return;
+  const id = b.dataset.rfp, n = b.dataset.n, sel = editBy.get(id) || new Set();
+  sel.has(n) ? sel.delete(n) : sel.add(n); editBy.set(id, sel);
+  if (sel.size) rfByAmt(id);
+  if (sel.size === 1 && !$("f-rf-friend").value.trim()) $("f-rf-friend").value = n;
+  drawRf();
+});
 $("refund-box").addEventListener("change", e => {
   const id = e.target.dataset.rf; if (!id) return;
   if (e.target.checked) {
+    const fr = $("f-rf-friend").value.trim(), x = state.items.find(i => i.id === id);
+    if (fr && x && debtorsOf(x).some(d => d.name === fr)) { editBy.set(id, new Set([fr])); rfByAmt(id); drawRf(); return; }
     const { owedL, other } = rfCands(), c = [...owedL, ...other].find(c => c.x.id === id);
     const left = Math.max(0, num($("f-amount").value) - [...editAlloc.values()].reduce((s, v) => s + v, 0));
     editAlloc.set(id, Math.round(Math.min(c.avail || c.x.amount, left || c.avail || c.x.amount) * 100) / 100);
-  } else editAlloc.delete(id);
+  } else { editAlloc.delete(id); editBy.delete(id); }
   drawRf();
 });
-$("refund-box").addEventListener("input", e => { const id = e.target.dataset.rfa; if (!id) return; editAlloc.set(id, num(e.target.value)); rfSummary(); });
+$("refund-box").addEventListener("input", e => { const id = e.target.dataset.rfa; if (!id) return; editAlloc.set(id, num(e.target.value)); if (editBy.has(id)) { editBy.delete(id); const w = e.target.closest(".rf-wrap"); w && w.querySelectorAll(".rf-ppl .chip.on").forEach(c => c.classList.remove("on")); } rfSummary(); });
 $("f-amount").addEventListener("input", () => { if (!$("refund-box").hidden) rfSummary(); });
 function drawType() {
   $("f-type").querySelectorAll("button").forEach(b => b.setAttribute("aria-pressed", b.dataset.t === editType));
@@ -1979,7 +2011,11 @@ $("sheet-form").addEventListener("submit", e => {
   if ($("f-pass").checked && !editPass.size && !(editType === "in" && editCat === "in-refund")) { toast(editType === "in" ? "ติ๊กรายจ่ายที่จ่ายแทนก่อน หรือเอาติ๊กออก" : "ติ๊กเงินที่เขาให้มาก่อน หรือเอาติ๊ก “จ่ายแทนคนอื่น” ออก"); return; }
   if (data.passFrom.length) { data.split = 1; data.mine = 0; data.debtors = []; }
   if (editType === "in" && editCat === "in-refund") {
-    const al = [...editAlloc].filter(([, v]) => v > 0).map(([id, amt]) => ({ id, amt: Math.round(amt * 100) / 100 }));
+    const al = [...editAlloc].filter(([, v]) => v > 0).map(([id, amt]) => {
+      const a = { id, amt: Math.round(amt * 100) / 100 }, sel = editBy.get(id), x = state.items.find(i => i.id === id);
+      if (sel && sel.size && x) { const by = {}; billLeft(x, editId).left.filter(l => sel.has(l.name)).forEach(l => { by[l.name] = l.rem; });
+        const tot = Object.values(by).reduce((s, v) => s + v, 0); if (Math.abs(tot - a.amt) < 0.01) a.by = by; }
+      return a; });
     if (!al.length) { toast("ติ๊กก่อนว่าเพื่อนคืนค่าอะไร"); return; }
     if (al.reduce((s, a) => s + a.amt, 0) > data.amount + 0.005) { toast("ยอดที่ติ๊กรวมเกินเงินที่เพื่อนโอนมา"); return; }
     data.refundAlloc = al; data.refundOf = al[0].id;
@@ -2075,7 +2111,7 @@ const HEAD = ["วันที่", "เวลา", "ประเภท", "จ�
 function toCsv(rows) {
   const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const body = rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || "", i.mergedInto || "", i.mergeBase != null ? i.mergeBase.toFixed(2) : ""].map(q).join(","));
+    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt + (a.by ? ":" + Object.entries(a.by).map(([n, v]) => n + "=" + v).join(";") : "")).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || "", i.mergedInto || "", i.mergeBase != null ? i.mergeBase.toFixed(2) : ""].map(q).join(","));
   return [HEAD.join(","), ...body].join("\r\n");
 }
 async function saveFile(name, text) {
@@ -2217,7 +2253,7 @@ function importCsv(text) {
     const found = set.find(c => c.name === g("c"));
     const cat = found ? found.id : (g("c") && addCustomCat(g("c"), type)) || (type === "in" ? "in-other" : "other");
     const gid = g("id");
-    const it = { id: gid && !state.items.some(i => i.id === gid) ? gid : uid(), date, time: g("t"), type, amount, fee: parseFloat(g("f")) || 0, to: g("w"), from: "", cat, excluded: g("x") === "ไม่นับ", bank: g("b"), ref: g("r"), note: g("n"), split: Math.max(1, parseInt(g("sp")) || 1), mine: parseFloat(g("mi")) || 0, refundOf: g("rf").split("|")[0].split(":")[0], refundAlloc: /:/.test(g("rf")) ? g("rf").split("|").map(t => { const [id, a] = t.split(":"); return { id, amt: parseFloat(a) || 0 }; }) : [], debtors: g("dt") ? g("dt").split("|").map(t => { const k = t.lastIndexOf(":"); return { name: t.slice(0, k), amt: parseFloat(t.slice(k + 1)) || 0 }; }).filter(d => d.name) : [], friend: g("fr"), noCash: g("nc") === "ใช่", passFrom: g("pf") ? g("pf").split("|") : [], passFor: g("pw"), ...(g("mi2") ? { mergedInto: g("mi2") } : {}), ...(g("mb") ? { mergeBase: parseFloat(g("mb")) } : {}), thumb: "", raw: "", check: false, sample: false };
+    const it = { id: gid && !state.items.some(i => i.id === gid) ? gid : uid(), date, time: g("t"), type, amount, fee: parseFloat(g("f")) || 0, to: g("w"), from: "", cat, excluded: g("x") === "ไม่นับ", bank: g("b"), ref: g("r"), note: g("n"), split: Math.max(1, parseInt(g("sp")) || 1), mine: parseFloat(g("mi")) || 0, refundOf: g("rf").split("|")[0].split(":")[0], refundAlloc: /:/.test(g("rf")) ? g("rf").split("|").map(t => { const [id, a, by] = t.split(":"); const o = { id, amt: parseFloat(a) || 0 }; if (by) o.by = Object.fromEntries(by.split(";").map(kv => { const k = kv.lastIndexOf("="); return [kv.slice(0, k), parseFloat(kv.slice(k + 1)) || 0]; })); return o; }) : [], debtors: g("dt") ? g("dt").split("|").map(t => { const k = t.lastIndexOf(":"); return { name: t.slice(0, k), amt: parseFloat(t.slice(k + 1)) || 0 }; }).filter(d => d.name) : [], friend: g("fr"), noCash: g("nc") === "ใช่", passFrom: g("pf") ? g("pf").split("|") : [], passFor: g("pw"), ...(g("mi2") ? { mergedInto: g("mi2") } : {}), ...(g("mb") ? { mergeBase: parseFloat(g("mb")) } : {}), thumb: "", raw: "", check: false, sample: false };
     if (state.items.some(i => (it.ref && i.ref === it.ref) || (i.date === it.date && i.time === it.time && i.amount === it.amount && keyOf(i.to) === keyOf(it.to)))) { dup++; return; }
     state.items.push(it); added++;
   });
