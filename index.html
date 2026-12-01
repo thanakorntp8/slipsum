@@ -394,7 +394,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 46 · 30 พ.ย. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 47 · 1 ธ.ค. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -523,6 +523,13 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
       <div class="rf-head"><span class="f-l">เพื่อนคืนค่าอะไรบ้าง <small>(ติ๊กได้หลายรายการ)</small></span><button type="button" class="btn small" id="f-rf-auto">หาให้อัตโนมัติ</button></div>
       <label class="f">ใครโอนมา (ชื่อเพื่อน)<input id="f-rf-friend" list="friend-names" autocomplete="off" placeholder="เช่น ฟิล์ม"></label>
       <div id="f-rf-sum" class="rf-sum"></div>
+      <div id="f-net-box" class="net-box" hidden>
+        <label class="chk"><input type="checkbox" id="f-net"><span id="f-net-label">เพื่อนหักกับที่เคยจ่ายแทนเรา</span></label>
+        <div id="f-net-more" hidden style="display:grid;gap:6px">
+          <label class="f">ค่าอะไรที่เพื่อนจ่ายแทนเรา<input id="f-net-desc" autocomplete="off" placeholder="เช่น ค่าข้าวเมื่อวาน"></label>
+          <label class="f">หมวด<select id="f-net-cat"></select></label>
+        </div>
+      </div>
       <div id="f-rf-list" class="rf-list"></div>
       <details id="f-rf-more"><summary>รายการอื่นที่ไม่ได้ตั้งหาร</summary><div id="f-rf-list2" class="rf-list"></div></details>
       <p class="hint" style="margin:0">ยอดที่ติ๊กจะไปหักออกจากรายจ่ายนั้น ไม่นับเป็นรายรับ ถ้าเพื่อนโอนมาเกิน (เช่น ให้ทิป) ส่วนที่เกินจะนับเป็นรายรับ</p>
@@ -1757,6 +1764,8 @@ function openSheet(id) {
   $("f-mine").value = it && it.mine > 0 ? it.mine : "";
   editAlloc = new Map(it ? allocOf(it).map(a => [a.id, a.amt]) : []); rfFresh = !editAlloc.size;
   editBy = new Map(it ? allocOf(it).filter(a => a.by).map(a => [a.id, new Set(Object.keys(a.by))]) : []);
+  $("f-net").checked = false; $("f-net-desc").value = ""; netPending = null;
+  $("f-net-cat").innerHTML = CATS_OUT.map(c => `<option value="${c.id}">${esc(c.name)}</option>`).join("");
   editDebtors = it && it.debtors ? it.debtors.map(d => ({ ...d })) : [];
   $("f-rf-friend").value = it ? it.friend || friendNames().find(n => keyOf(it.to + it.from).includes(keyOf(n))) || "" : "";
   drawType(); drawChips();
@@ -1917,7 +1926,7 @@ function rfAuto(quiet) {
   if (!quiet) toast(Math.abs(bs.sum - T) < 0.005 ? "เจอชุดที่รวมได้พอดี ✓" : `ใกล้สุดได้ ฿${fmt(bs.sum)} ส่วนที่เหลือนับเป็นรายรับ`);
   drawRf();
 }
-let editBy = new Map();   // บิล → Set(ชื่อเพื่อนที่เงินก้อนนี้จ่ายแทน)
+let editBy = new Map(), netPending = null;   // บิล → Set(ชื่อเพื่อนที่เงินก้อนนี้จ่ายแทน)
 const billPeople = x => billLeft(x, editId).left.filter(l => l.rem > 0.004 || (editBy.get(x.id) || new Set()).has(l.name));
 function rfRow(c) {
   const on = editAlloc.has(c.x.id), v = on ? editAlloc.get(c.x.id) : "", ppl = on ? billPeople(c.x) : [], sel = editBy.get(c.x.id) || new Set();
@@ -1936,8 +1945,16 @@ function rfSummary() {
   el.className = "rf-sum" + (Math.abs(d) < 0.005 && S ? " ok" : d < 0 ? " over" : "");
   el.innerHTML = !editAlloc.size ? `เพื่อนโอนมา <b>฿${fmt(T)}</b> · ยังไม่ได้ติ๊กรายการ`
     : `เพื่อนโอนมา <b>฿${fmt(T)}</b> · ติ๊กแล้ว ${editAlloc.size} รายการ รวม <b>฿${fmt(S)}</b><br>` +
-      (Math.abs(d) < 0.005 ? "✓ ครบพอดี" : d > 0 ? `เกินมา <b>฿${fmt(d)}</b> → ถ้าเป็นทิปหรือเงินเกิน ปล่อยไว้ได้ จะนับเป็นรายรับ (หรือติ๊กรายการเพิ่ม)` : `ติ๊กเกินยอดที่โอนมา <b>฿${fmt(-d)}</b> → ลดยอดในบางรายการ`);
+      (Math.abs(d) < 0.005 ? "✓ ครบพอดี" : d > 0 ? `เกินมา <b>฿${fmt(d)}</b> → ถ้าเป็นทิปหรือเงินเกิน ปล่อยไว้ได้ จะนับเป็นรายรับ (หรือติ๊กรายการเพิ่ม)`
+        : $("f-net").checked ? `ขาด <b>฿${fmt(-d)}</b> → หักลบกับที่เพื่อนจ่ายแทนเรา ✓` : `ติ๊กเกินยอดที่โอนมา <b>฿${fmt(-d)}</b> → ลดยอดในบางรายการ หรือถ้าเพื่อนหักกับที่เราติดเขาอยู่ ติ๊กด้านล่าง`);
+  // โอนมาไม่ครบเพราะหักกับที่เราติดเพื่อน
+  const nb = $("f-net-box"), on = d < -0.005 && editAlloc.size > 0;
+  nb.hidden = !on; if (!on) $("f-net").checked = false;
+  if (on) { const who = $("f-rf-friend").value.trim() || "เพื่อน"; $("f-net-label").textContent = `${who}หัก ฿${fmt(-d)} กับที่เคยจ่ายแทนเรา (เราติด${who}อยู่)`; }
+  $("f-net-more").hidden = !$("f-net").checked;
+  if ($("f-net").checked) el.className = "rf-sum ok";
 }
+$("f-net").addEventListener("change", rfSummary);
 function drawRf() {
   const { owedL, other } = rfCands();
   $("f-rf-list").innerHTML = owedL.length ? owedL.map(rfRow).join("") : `<p class="hint" style="margin:0">ไม่มีรายการที่รอเพื่อนคืนใน 60 วันนี้</p>`;
@@ -2017,8 +2034,18 @@ $("sheet-form").addEventListener("submit", e => {
         const tot = Object.values(by).reduce((s, v) => s + v, 0); if (Math.abs(tot - a.amt) < 0.01) a.by = by; }
       return a; });
     if (!al.length) { toast("ติ๊กก่อนว่าเพื่อนคืนค่าอะไร"); return; }
-    if (al.reduce((s, a) => s + a.amt, 0) > data.amount + 0.005) { toast("ยอดที่ติ๊กรวมเกินเงินที่เพื่อนโอนมา"); return; }
-    data.refundAlloc = al; data.refundOf = al[0].id;
+    const over = Math.round((al.reduce((s, a) => s + a.amt, 0) - data.amount) * 100) / 100;
+    if (over > 0.005 && !$("f-net").checked) { toast("ยอดที่ติ๊กรวมเกินเงินที่เพื่อนโอนมา"); return; }
+    if (over > 0.005) {   // ส่วนที่ขาด = หักลบกับที่เพื่อนจ่ายแทนเรา (ไม่มีเงินเคลื่อนจริง)
+      const scale = (by, f) => by ? Object.fromEntries(Object.entries(by).map(([n, v]) => [n, Math.round(v * f * 100) / 100])) : undefined;
+      let left = over; const netAl = [];
+      for (let k = al.length - 1; k >= 0 && left > 0.005; k--) { const a = al[k], t = Math.round(Math.min(a.amt, left) * 100) / 100;
+        const na = { id: a.id, amt: t }; if (a.by) na.by = scale(a.by, t / a.amt); netAl.push(na);
+        if (a.by) a.by = scale(a.by, (a.amt - t) / a.amt); a.amt = Math.round((a.amt - t) * 100) / 100; left -= t; }
+      netPending = { amount: over, alloc: netAl, desc: $("f-net-desc").value.trim(), cat: $("f-net-cat").value || "food" };
+    } else netPending = null;
+    const kept = al.filter(a => a.amt > 0.004);
+    data.refundAlloc = kept; data.refundOf = (kept[0] || al[0]).id;
     if (!data.to && data.friend) data.to = data.friend;
   }
   let savedId = editId;
@@ -2033,6 +2060,12 @@ $("sheet-form").addEventListener("submit", e => {
     state.items.forEach(x => { if (x.id === savedId) return; if (on.has(x.id)) x.mergedInto = savedId; else if (x.mergedInto === savedId) delete x.mergedInto; });
     if (on.size) { head.mergeBase = head.amount; head.amount = Math.round((head.amount + state.items.filter(x => on.has(x.id)).reduce((s, x) => s + (x.mergeBase ?? x.amount), 0)) * 100) / 100; }
     else delete head.mergeBase;
+  }
+  if (netPending && editType === "in") {
+    const who = data.friend || data.to || "เพื่อน", base = { date: data.date, time: "", fee: 0, from: "", excluded: false, bank: "", ref: "", thumb: "", raw: "", check: false, sample: false, noCash: true, created: Date.now() };
+    state.items.push({ ...base, id: uid(), amount: netPending.amount, type: "in", cat: "in-refund", to: who, friend: data.friend || "", refundAlloc: netPending.alloc, refundOf: netPending.alloc[0].id, note: `หักลบกับที่${who}จ่ายแทนเรา` });
+    state.items.push({ ...base, id: uid(), amount: netPending.amount, type: "out", cat: netPending.cat, to: `${who}จ่ายแทน${netPending.desc ? ": " + netPending.desc : ""}`, note: `ส่วนที่หักลบกับยอดที่${who}ค้างเรา (ไม่มีเงินโอนจริง)` });
+    netPending = null;
   }
   if (editType === "in") {   // ผูก/ยกเลิกผูกจากฝั่งเงินที่ได้มา: แก้ที่รายจ่ายแต่ละรายการ
     const on = $("f-pass").checked && editCat !== "in-refund", who = $("f-pass-for").value.trim();
