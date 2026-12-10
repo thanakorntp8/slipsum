@@ -394,7 +394,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 47 · 1 ธ.ค. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 48 · 11 ธ.ค. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -877,7 +877,10 @@ function parseConnext(raw) {
   if (!flat.some(f => /ใช้ได้|คงเหลือ/.test(f)) || !flat.some(f => /^เงิน(ออก|เข้า)/.test(f))) return null;
   // วันที่ในการ์ดอ่านเพี้ยนได้ เช่น 22|10|69 หรือ 22/1069 จึงรับตัวคั่นหลายแบบ
   const DT = /(\d{1,2})\s?[\/\-|Il\\]?\s?(\d{1,2})\s?[\/\-|Il\\]?\s?(\d{4}|\d{2})\s+([01]?\d|2[0-3])\s?[:.]\s?([0-5]\d)/;
-  const dateOf = l => { const m = l.match(DT); if (!m) return null; const d = +m[1], mo = +m[2], y = fixYear(+m[3]);
+  // แบบมีตัวคั่นครบก่อน (OCR ชอบแทรกช่องว่างกลางเลข เช่น 07/1 2/69 ถ้าใช้แบบหลวมจะได้ 1/2/69)
+  const DTS = /(\d\s?\d|\d)\s*[\/\-|Il\\]\s*(\d\s?\d|\d)\s*[\/\-|Il\\]\s*(\d{4}|\d{2})\s+([01]?\d|2[0-3])\s?[:.]\s?([0-5]\d)/;
+  const dateOf = l => { let m = l.match(DTS); if (m) m = m.map((x, k) => k && k < 3 ? x.replace(/\s/g, "") : x); else m = l.match(DT);
+    if (!m) return null; const d = +m[1], mo = +m[2], y = fixYear(+m[3]);
     return d >= 1 && d <= 31 && mo >= 1 && mo <= 12 && y ? { iso: `${y}-${pad(mo)}-${pad(d)}`, time: `${pad(+m[4])}:${m[5]}` } : null; };
   // แบ่งการ์ดด้วยบรรทัด "วันที่ทำรายการ" ซึ่งเป็นบรรทัดสุดท้ายของทุกการ์ด (หัวการ์ดอ่านพลาดก็ยังแยกได้)
   const segs = []; let cur = [];
