@@ -294,6 +294,16 @@ label.f select { font-size: 15px; }
 .tp-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #222; overflow: hidden; } .tp-bar i { display: block; height: 100%; }
 .tp-row { grid-template-columns: 22px 1fr auto; } .tp-row small { display: block; color: var(--muted); font-size: 12px; }
 .tp-other { color: #f5c22e; }
+.tr-kpi { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.tr-kpi div { border: 1px solid var(--line); border-radius: 12px; padding: 10px 12px; display: grid; gap: 2px; }
+.tr-kpi span { font-size: 12px; color: var(--muted); } .tr-kpi b { font-size: 17px; } .tr-kpi .acc { color: var(--accent); font-size: 20px; }
+.tr-sec { border: 1px solid var(--line); border-radius: 14px; padding: 12px; display: grid; gap: 6px; }
+.tr-sec h4 { margin: 0 0 2px; font-size: 14px; color: var(--muted); font-weight: 600; }
+.tr-h { display: flex; justify-content: space-between; gap: 8px; align-items: baseline; font-size: 15px; font-weight: 600; }
+.tr-h small { color: var(--muted); font-weight: 400; font-size: 12px; } .tr-h i, .tr-mix i { display: inline-block; width: 9px; height: 9px; border-radius: 2px; margin-right: 6px; }
+.tr-it { display: grid; grid-template-columns: 1fr auto; gap: 8px; font-size: 14px; padding: 6px 0; border-top: 1px solid var(--line); }
+.tr-it small { display: block; color: var(--muted); font-size: 12px; } .tr-it b { font-weight: 600; white-space: nowrap; }
+.tr-mix { display: flex; flex-wrap: wrap; gap: 4px 12px; font-size: 12px; color: var(--muted); }
 .rf-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
 .rf-row small { display: block; color: var(--muted); font-size: 12px; }
 .rf-row input.rf-amt { width: 84px; padding: 6px 8px; font-size: 14px; text-align: right; }
@@ -401,7 +411,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 49 · 11 ธ.ค. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 50 · 11 ธ.ค. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -2159,7 +2169,33 @@ const tripOf = id => (state.trips || []).find(t => t.id === id);
 const tripItems = t => state.items.filter(i => i.trip === t.id && !i.sample && isOut(i));
 const tripSum = t => tripItems(t).reduce((s, i) => s + eff(i), 0);
 const tripRange = t => t.start === t.end ? thaiDate(t.start) : `${thaiDate(t.start)} – ${thaiDate(t.end)}`;
-let tpView = "list", tpId = null, tpAll = false, tpDel = 0;
+let tpView = "list", tpId = null, tpAll = false, tpDel = 0, tpRep = "cat";
+// รายงานทริป: ข้อมูลกลางที่ทั้งหน้าจอและข้อความคัดลอกใช้ร่วมกัน
+function tripReport(t) {
+  const its = tripItems(t).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const total = its.reduce((s, i) => s + eff(i), 0), paid = its.reduce((s, i) => s + i.amount, 0);
+  const days = Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
+  const byCat = new Map(); its.forEach(i => { if (!byCat.has(i.cat)) byCat.set(i.cat, []); byCat.get(i.cat).push(i); });
+  const cats = [...byCat].map(([c, l]) => ({ c, name: CAT[c] ? CAT[c].name : c, color: CAT[c] ? CAT[c].color : "#888", items: l, sum: l.reduce((s, i) => s + eff(i), 0) })).sort((a, b) => b.sum - a.sum);
+  const dk = i => i.date < t.start ? "ก่อน" : i.date > t.end ? "หลัง" : i.date;
+  const byDay = new Map(); its.forEach(i => { const k = dk(i); if (!byDay.has(k)) byDay.set(k, []); byDay.get(k).push(i); });
+  const dayList = [...byDay].map(([k, l]) => ({ k, label: k === "ก่อน" ? "จ่ายก่อนเดินทาง (จองล่วงหน้า)" : k === "หลัง" ? "จ่ายหลังกลับมา" : `วันที่ ${Math.round((Date.parse(k) - Date.parse(t.start)) / 864e5) + 1} · ${thaiDate(k)}`, items: l, sum: l.reduce((s, i) => s + eff(i), 0) }))
+    .sort((a, b) => (a.k === "ก่อน" ? "0" : a.k === "หลัง" ? "9" : a.k).localeCompare(b.k === "ก่อน" ? "0" : b.k === "หลัง" ? "9" : b.k));
+  const inDays = dayList.filter(d => d.k !== "ก่อน" && d.k !== "หลัง"), peak = inDays.slice().sort((a, b) => b.sum - a.sum)[0];
+  const top = its.slice().sort((a, b) => eff(b) - eff(a)).slice(0, 5);
+  return { its, total, paid, days, cats, dayList, peak, top, onTrip: inDays.reduce((s, d) => s + d.sum, 0) };
+}
+const tpName = i => i.to || i.note || "รายการ";
+function tripText(t) {
+  const r = tripReport(t), L = [`✈️ ${t.name}`, `${tripRange(t)} · ${r.days} วัน · ${r.its.length} รายการ`, "",
+    `ส่วนของเรา ฿${fmt(r.total)}`];
+  if (Math.abs(r.paid - r.total) > 0.005) L.push(`จ่ายออกไปจริง ฿${fmt(r.paid)} (ส่วนเพื่อน/เงินคืน ฿${fmt(r.paid - r.total)})`);
+  L.push(`เฉลี่ยวันละ ฿${fmt0(r.total / r.days)}`, "", "【แยกตามหมวด】");
+  r.cats.forEach(c => { L.push(`${c.name} ฿${fmt(c.sum)} (${r.total ? Math.round(c.sum / r.total * 100) : 0}%)`); c.items.forEach(i => L.push(`  · ${tpName(i)} ${fmt(eff(i))}${Math.abs(i.amount - eff(i)) > 0.005 ? ` (จ่าย ${fmt(i.amount)})` : ""} — ${thaiDate(i.date)}`)); });
+  L.push("", "【แยกตามวัน】");
+  r.dayList.forEach(d => { L.push(`${d.label} ฿${fmt(d.sum)}`); d.items.forEach(i => L.push(`  · ${i.time || "--:--"} ${tpName(i)} ${fmt(eff(i))} [${CAT[i.cat].name}]`)); });
+  return L.join("\n");
+}
 function openTrips(view, id) { tpView = view || "list"; tpId = id || null; tpAll = false; tpDel = 0; if (!state.trips) state.trips = []; drawTrips(); $("trips").hidden = false; }
 function drawTrips() {
   const b = $("tp-body"), trips = [...state.trips].sort((x, y) => y.start.localeCompare(x.start));
@@ -2179,15 +2215,35 @@ function drawTrips() {
       <div class="sheet-actions">${t ? `<button type="button" class="btn small" data-del style="color:#ff6b6b">${tpDel ? "กดอีกครั้งเพื่อลบ" : "ลบทริป"}</button>` : ""}<div class="right"><button type="button" class="btn small" data-back>ยกเลิก</button><button type="button" class="btn small primary" data-save>บันทึก</button></div></div>`;
     return;
   }
-  // detail
   if (!t) { tpView = "list"; return drawTrips(); }
+  if (tpView === "report") {
+    const r = tripReport(t), pc = v => r.total ? Math.round(v / r.total * 100) : 0;
+    const row = (i, showDate) => `<div class="tr-it"><span>${esc(tpName(i))}<small>${showDate ? thaiDate(i.date) + " " : ""}${i.time || ""}${showDate ? "" : " · " + esc(CAT[i.cat].name)}${Math.abs(i.amount - eff(i)) > 0.005 ? ` · จ่าย ${fmt(i.amount)}` : ""}</small></span><b>฿${fmt(eff(i))}</b></div>`;
+    b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">📄 รายงาน ${esc(t.name)}</h3><button type="button" class="btn small" data-copy>คัดลอก</button></div>
+      <p class="hint" style="margin:0">${tripRange(t)} · ${r.days} วัน · ${r.its.length} รายการ</p>
+      <div class="tr-kpi">
+        <div><span>ส่วนของเรา</span><b class="acc">฿${fmt(r.total)}</b></div>
+        <div><span>จ่ายออกไปจริง</span><b>฿${fmt(r.paid)}</b></div>
+        <div><span>ส่วนเพื่อน/เงินคืน</span><b>฿${fmt(r.paid - r.total)}</b></div>
+        <div><span>เฉลี่ยต่อวัน</span><b>฿${fmt0(r.total / r.days)}</b></div>
+        ${r.onTrip !== r.total ? `<div><span>ใช้ระหว่างเที่ยว</span><b>฿${fmt(r.onTrip)}</b></div><div><span>จ่ายล่วงหน้า/หลังกลับ</span><b>฿${fmt(r.total - r.onTrip)}</b></div>` : ""}
+        ${r.peak ? `<div style="grid-column:1/-1"><span>วันที่ใช้เยอะสุด</span><b>${thaiDate(r.peak.k)} · ฿${fmt(r.peak.sum)}</b></div>` : ""}
+      </div>
+      <div class="tr-sec"><h4>5 อันดับที่จ่ายเยอะสุด</h4>${r.top.map((i, k) => `<div class="tr-it"><span>${k + 1}. ${esc(tpName(i))}<small>${thaiDate(i.date)} · ${esc(CAT[i.cat].name)}</small></span><b>฿${fmt(eff(i))}</b></div>`).join("")}</div>
+      <div class="seg" style="grid-template-columns:1fr 1fr;width:100%"><button type="button" data-rep="cat" aria-pressed="${tpRep === "cat"}">แยกตามหมวด</button><button type="button" data-rep="day" aria-pressed="${tpRep === "day"}">แยกตามวัน</button></div>
+      ${tpRep === "cat" ? r.cats.map(c => `<div class="tr-sec"><div class="tr-h"><span><i style="background:${c.color}"></i>${esc(c.name)} <small>${c.items.length} รายการ · ${pc(c.sum)}%</small></span><b>฿${fmt(c.sum)}</b></div><span class="tp-bar"><i style="width:${pc(c.sum)}%;background:${c.color}"></i></span>${c.items.map(i => row(i, true)).join("")}</div>`).join("")
+        : r.dayList.map(d => `<div class="tr-sec"><div class="tr-h"><span>${esc(d.label)} <small>${d.items.length} รายการ</small></span><b>฿${fmt(d.sum)}</b></div>${(() => { const cs = {}; d.items.forEach(i => cs[i.cat] = (cs[i.cat] || 0) + eff(i)); return `<div class="tr-mix">${Object.entries(cs).sort((a, b) => b[1] - a[1]).map(([c, v]) => `<span><i style="background:${CAT[c].color}"></i>${esc(CAT[c].name)} ${fmt0(v)}</span>`).join("")}</div>`; })()}${d.items.map(i => row(i, false)).join("")}</div>`).join("")}
+      <div class="sheet-actions"><div class="right"><button type="button" class="btn small" data-back>กลับ</button><button type="button" class="btn small primary" data-x>ปิด</button></div></div>`;
+    return;
+  }
+  // detail
   const mine = tripItems(t), total = mine.reduce((s, i) => s + eff(i), 0), paid = mine.reduce((s, i) => s + i.amount, 0);
   const cats = {}; mine.forEach(i => cats[i.cat] = (cats[i.cat] || 0) + eff(i));
   const cl = Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), mx = cl.length ? cl[0][1] : 1;
   const inRange = i => i.date >= t.start && i.date <= t.end;
   const cands = state.items.filter(i => !i.sample && isOut(i) && (i.trip === t.id || tpAll || inRange(i))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
   const days = Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
-  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✈️ ${esc(t.name)}</h3><button type="button" class="btn small" data-edit>แก้ไข</button></div>
+  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✈️ ${esc(t.name)}</h3><div style="display:flex;gap:6px"><button type="button" class="btn small" data-rpt>📄 รายงาน</button><button type="button" class="btn small" data-edit>แก้ไข</button></div></div>
     <div><p class="hint" style="margin:0 0 4px">${tripRange(t)} · ${days} วัน</p>
       <p class="tp-total">฿${fmt(total)}<small>ส่วนของเราทั้งทริป${Math.abs(paid - total) > 0.005 ? ` · จ่ายออกไปจริง ฿${fmt(paid)} (ส่วนเพื่อน/เงินคืน ฿${fmt(paid - total)})` : ""}${days > 1 && total ? ` · เฉลี่ยวันละ ฿${fmt0(total / days)}` : ""}</small></p></div>
     ${cl.length ? `<div style="display:grid;gap:10px">${cl.map(([c, v]) => `<div class="tp-cat"><span>${esc(CAT[c] ? CAT[c].name : c)}</span><span>฿${fmt(v)} <small style="color:var(--muted)">${Math.round(v / total * 100)}%</small></span><span class="tp-bar"><i style="width:${v / mx * 100}%;background:${CAT[c] ? CAT[c].color : "#888"}"></i></span></div>`).join("")}</div>` : ""}
@@ -2200,12 +2256,15 @@ function drawTrips() {
     <div class="sheet-actions"><div class="right"><button type="button" class="btn small" data-back>กลับ</button><button type="button" class="btn small primary" data-x>เสร็จ</button></div></div>`;
 }
 $("tp-body").addEventListener("click", e => {
-  const el = e.target.closest("[data-open],[data-new],[data-x],[data-back],[data-edit],[data-save],[data-del],[data-allin]"); if (!el) return;
+  const el = e.target.closest("[data-open],[data-new],[data-x],[data-back],[data-edit],[data-save],[data-del],[data-allin],[data-rpt],[data-rep],[data-copy]"); if (!el) return;
   const t = tpId ? tripOf(tpId) : null;
   if (el.dataset.open) { tpView = "detail"; tpId = el.dataset.open; tpAll = false; }
   else if (el.hasAttribute("data-new")) { tpView = "edit"; tpId = null; tpDel = 0; }
   else if (el.hasAttribute("data-x")) { $("trips").hidden = true; render(); return; }
-  else if (el.hasAttribute("data-back")) { tpView = tpView === "edit" && t ? "detail" : "list"; tpDel = 0; }
+  else if (el.hasAttribute("data-copy")) { navigator.clipboard.writeText(tripText(t)).then(() => toast("คัดลอกรายงานแล้ว วางในไลน์หรือโน้ตได้เลย"), () => toast("คัดลอกไม่ได้")); return; }
+  else if (el.hasAttribute("data-rpt")) { tpView = "report"; $("tp-body").scrollTop = 0; }
+  else if (el.dataset.rep) { tpRep = el.dataset.rep; }
+  else if (el.hasAttribute("data-back")) { tpView = (tpView === "edit" || tpView === "report") && t ? "detail" : "list"; tpDel = 0; }
   else if (el.hasAttribute("data-edit")) { tpView = "edit"; tpDel = 0; }
   else if (el.hasAttribute("data-allin")) { state.items.forEach(i => { if (!i.sample && isOut(i) && !i.trip && i.date >= t.start && i.date <= t.end) i.trip = t.id; }); save(); }
   else if (el.hasAttribute("data-del")) {
