@@ -287,6 +287,13 @@ label.f select { font-size: 15px; }
 .rf-list { display: grid; gap: 6px; max-height: 300px; overflow: auto; margin-top: 6px; }
 .rf-row { display: grid; grid-template-columns: 22px 1fr auto; gap: 8px; align-items: center; padding: 8px 10px; border: 1px solid var(--line); border-radius: 12px; font-size: 13.5px; }
 .rf-row.on { border-color: var(--accent); }
+.tp-card { border: 1px solid var(--line); border-radius: 14px; padding: 12px 14px; display: grid; grid-template-columns: 1fr auto; gap: 2px 10px; align-items: center; cursor: pointer; background: none; color: inherit; text-align: left; font: inherit; width: 100%; }
+.tp-card b { font-size: 16px; } .tp-card small { color: var(--muted); font-size: 12.5px; } .tp-card .amt { font-weight: 700; color: var(--accent); white-space: nowrap; grid-row: span 2; }
+.tp-total { font-size: 34px; font-weight: 700; margin: 0; } .tp-total small { font-size: 14px; color: var(--muted); font-weight: 400; display: block; }
+.tp-cat { display: grid; grid-template-columns: 1fr auto; gap: 4px 10px; font-size: 14px; }
+.tp-bar { grid-column: 1 / -1; height: 8px; border-radius: 4px; background: #222; overflow: hidden; } .tp-bar i { display: block; height: 100%; }
+.tp-row { grid-template-columns: 22px 1fr auto; } .tp-row small { display: block; color: var(--muted); font-size: 12px; }
+.tp-other { color: #f5c22e; }
 .rf-row input[type=checkbox] { width: 20px; height: 20px; accent-color: var(--accent); margin: 0; }
 .rf-row small { display: block; color: var(--muted); font-size: 12px; }
 .rf-row input.rf-amt { width: 84px; padding: 6px 8px; font-size: 14px; text-align: right; }
@@ -350,7 +357,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
       <strong id="month-label">—</strong>
       <button id="next" aria-label="เดือนถัดไป">›</button>
     </div>
-    <button class="gear" id="open-settings">ตั้งค่า</button>
+    <div style="display:flex;gap:6px"><button class="gear" id="open-trips">✈️ ทริป</button><button class="gear" id="open-settings">ตั้งค่า</button></div>
   </div>
   <div class="scene-copy">
     <h1 class="mark">SLIP<b>฿</b>SUM</h1>
@@ -394,7 +401,7 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
   </div>
   <div class="note err" id="err-note" hidden></div>
   <div class="note dup" id="dup-note" hidden></div>
-  <div class="ver" id="ver">เวอร์ชัน 48 · 11 ธ.ค. 69</div>
+  <div class="ver" id="ver">เวอร์ชัน 49 · 11 ธ.ค. 69</div>
 
   <div class="prog" id="prog" hidden>
     <div class="prog-top"><span id="prog-text">กำลังเตรียม…</span><span class="num" id="prog-num"></span></div>
@@ -551,6 +558,10 @@ label.chk small { display: block; color: var(--dim); font-size: 12.5px; }
 </div>
 
 <!-- ตั้งค่า -->
+<div class="sheet-bg" id="trips" hidden>
+  <div class="sheet" id="tp-body"></div>
+</div>
+
 <div class="sheet-bg" id="settings" hidden>
   <form class="sheet" id="settings-form" novalidate>
     <h3>ตั้งค่า</h3>
@@ -630,13 +641,13 @@ const STORE_KEY = "slipsum.v1";
 const $ = id => document.getElementById(id);
 
 /* ============ 2) เก็บข้อมูลในเครื่อง ============ */
-let state = { items: [], catMap: {}, settings: { budget: 0, myName: "ธนกร พวงดี", customCats: [], ownFix1: true } }, ownFixN = 0;
+let state = { items: [], catMap: {}, trips: [], settings: { budget: 0, myName: "ธนกร พวงดี", customCats: [], ownFix1: true } }, ownFixN = 0;
 function load() {
   try {
     const raw = localStorage.getItem(STORE_KEY);
     if (raw) {
       const s = JSON.parse(raw);
-      state = { items: s.items || [], catMap: s.catMap || {}, settings: Object.assign({ budget: 0, myName: "ธนกร", customCats: [] }, s.settings || {}) };
+      state = { items: s.items || [], catMap: s.catMap || {}, trips: s.trips || [], settings: Object.assign({ budget: 0, myName: "ธนกร", customCats: [] }, s.settings || {}) };
       // ครั้งเดียว: ใส่นามสกุล แล้วรายการที่โอนให้ตัวเองซึ่งเคยนับไว้ ให้เป็น "ไม่นับ"
       if (!state.settings.ownFix1) {
         if (state.settings.myName === "ธนกร") state.settings.myName = "ธนกร พวงดี";
@@ -1727,6 +1738,7 @@ function renderList(items) {
           + (i.mergeBase != null ? `<span class="flag sp">รวม ${state.items.filter(x => x.mergedInto === i.id).length + 1} สลิป</span>` : "")
           + (passOut.has(i.id) ? `<span class="flag sp">จ่ายแทน${esc(i.passFor || "คนอื่น")}</span>` + (passOut.get(i.id) ? `<span class="flag">เงินไม่พอ ส่วนเรา ${fmt(passOut.get(i.id))}</span>` : "") : "")
           + (passIn.has(i.id) ? '<span class="flag sp">เงินที่ให้จ่ายแทน</span>' + (passIn.get(i.id) ? `<span class="flag in">เหลือเป็นของเรา ${fmt(passIn.get(i.id))}</span>` : "") : "")
+          + (i.trip && tripOf(i.trip) ? `<span class="flag sp">✈️ ${esc(tripOf(i.trip).name)}</span>` : "")
           + (i.check ? '<span class="flag">ควรตรวจ</span>' : "");
         const pz = passOut.get(i.id) === 0 || passIn.get(i.id) === 0;
         return `<button class="row${inn && !rf ? " in" : ""}${rf ? " rf" : ""}${i.excluded ? " ex" : ""}${pz ? " pass" : ""}" data-id="${i.id}">
@@ -2142,12 +2154,86 @@ $("settings-form").addEventListener("submit", e => {
   save(); $("settings").hidden = true; render(); toast("บันทึกการตั้งค่าแล้ว");
 });
 
+/* ============ 8.5) ทริป: สร้างทริป แล้วติ๊กว่ารายจ่ายไหนเป็นค่าทริป (ยังนับในยอดเดือนตามปกติ) ============ */
+const tripOf = id => (state.trips || []).find(t => t.id === id);
+const tripItems = t => state.items.filter(i => i.trip === t.id && !i.sample && isOut(i));
+const tripSum = t => tripItems(t).reduce((s, i) => s + eff(i), 0);
+const tripRange = t => t.start === t.end ? thaiDate(t.start) : `${thaiDate(t.start)} – ${thaiDate(t.end)}`;
+let tpView = "list", tpId = null, tpAll = false, tpDel = 0;
+function openTrips(view, id) { tpView = view || "list"; tpId = id || null; tpAll = false; tpDel = 0; if (!state.trips) state.trips = []; drawTrips(); $("trips").hidden = false; }
+function drawTrips() {
+  const b = $("tp-body"), trips = [...state.trips].sort((x, y) => y.start.localeCompare(x.start));
+  if (tpView === "list") {
+    b.innerHTML = `<h3>ทริป</h3>` + (trips.length ? `<div style="display:grid;gap:8px">${trips.map(t => `<button type="button" class="tp-card" data-open="${t.id}"><b>${esc(t.name)}</b><span class="amt">฿${fmt(tripSum(t))}</span><small>${tripRange(t)} · ${tripItems(t).length} รายการ</small></button>`).join("")}</div>`
+      : `<p class="hint" style="margin:0">ยังไม่มีทริป กด “+ สร้างทริปใหม่” ตั้งชื่อกับช่วงวันที่ แล้วติ๊กว่ารายการไหนเป็นค่าทริป</p>`)
+      + `<div class="sheet-actions"><div class="right"><button type="button" class="btn small" data-x>ปิด</button><button type="button" class="btn small primary" data-new>+ สร้างทริปใหม่</button></div></div>`;
+    return;
+  }
+  const t = tpId ? tripOf(tpId) : null;
+  if (tpView === "edit") {
+    const today = todayISO();
+    b.innerHTML = `<h3>${t ? "แก้ไขทริป" : "สร้างทริปใหม่"}</h3>
+      <label class="f">ชื่อทริป<input id="tp-name" autocomplete="off" placeholder="เช่น เที่ยวเชียงใหม่" value="${t ? esc(t.name) : ""}"></label>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px"><label class="f">วันเริ่ม<input type="date" id="tp-start" value="${t ? t.start : today}"></label><label class="f">วันสุดท้าย<input type="date" id="tp-end" value="${t ? t.end : today}"></label></div>
+      <p class="hint" style="margin:0">ค่าทริปยังนับในรายจ่ายรายเดือนตามปกติ ทริปเป็นแค่อีกมุมให้ดูว่าเที่ยวครั้งนี้หมดไปเท่าไร</p>
+      <div class="sheet-actions">${t ? `<button type="button" class="btn small" data-del style="color:#ff6b6b">${tpDel ? "กดอีกครั้งเพื่อลบ" : "ลบทริป"}</button>` : ""}<div class="right"><button type="button" class="btn small" data-back>ยกเลิก</button><button type="button" class="btn small primary" data-save>บันทึก</button></div></div>`;
+    return;
+  }
+  // detail
+  if (!t) { tpView = "list"; return drawTrips(); }
+  const mine = tripItems(t), total = mine.reduce((s, i) => s + eff(i), 0), paid = mine.reduce((s, i) => s + i.amount, 0);
+  const cats = {}; mine.forEach(i => cats[i.cat] = (cats[i.cat] || 0) + eff(i));
+  const cl = Object.entries(cats).filter(([, v]) => v > 0).sort((a, b) => b[1] - a[1]), mx = cl.length ? cl[0][1] : 1;
+  const inRange = i => i.date >= t.start && i.date <= t.end;
+  const cands = state.items.filter(i => !i.sample && isOut(i) && (i.trip === t.id || tpAll || inRange(i))).sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+  const days = Math.round((Date.parse(t.end) - Date.parse(t.start)) / 864e5) + 1;
+  b.innerHTML = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px"><h3 style="margin:0">✈️ ${esc(t.name)}</h3><button type="button" class="btn small" data-edit>แก้ไข</button></div>
+    <div><p class="hint" style="margin:0 0 4px">${tripRange(t)} · ${days} วัน</p>
+      <p class="tp-total">฿${fmt(total)}<small>ส่วนของเราทั้งทริป${Math.abs(paid - total) > 0.005 ? ` · จ่ายออกไปจริง ฿${fmt(paid)} (ส่วนเพื่อน/เงินคืน ฿${fmt(paid - total)})` : ""}${days > 1 && total ? ` · เฉลี่ยวันละ ฿${fmt0(total / days)}` : ""}</small></p></div>
+    ${cl.length ? `<div style="display:grid;gap:10px">${cl.map(([c, v]) => `<div class="tp-cat"><span>${esc(CAT[c] ? CAT[c].name : c)}</span><span>฿${fmt(v)} <small style="color:var(--muted)">${Math.round(v / total * 100)}%</small></span><span class="tp-bar"><i style="width:${v / mx * 100}%;background:${CAT[c] ? CAT[c].color : "#888"}"></i></span></div>`).join("")}</div>` : ""}
+    <div>
+      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px"><span style="font-size:13px;color:var(--muted)">ติ๊กรายการที่เป็นค่าทริป (${mine.length}/${cands.length})</span><button type="button" class="linkbtn" data-allin>ติ๊กทั้งหมด</button></div>
+      <div style="display:grid;gap:6px">${cands.map(i => { const o = i.trip && i.trip !== t.id && tripOf(i.trip);
+        return `<label class="rf-row tp-row${i.trip === t.id ? " on" : ""}"><input type="checkbox" data-it="${i.id}"${i.trip === t.id ? " checked" : ""}><span>${esc(i.to || i.note || "รายการ")}<small>${thaiDate(i.date)}${i.time ? " " + i.time : ""} · ${esc(CAT[i.cat].name)}${o ? ` · <span class="tp-other">อยู่ในทริป ${esc(o.name)}</span>` : ""}</small></span><span>฿${fmt(eff(i))}</span></label>`; }).join("") || `<p class="hint" style="margin:0">ไม่มีรายจ่ายในช่วงวันที่ของทริปนี้</p>`}</div>
+      <label class="chk" style="margin-top:10px"><input type="checkbox" data-all${tpAll ? " checked" : ""}><span>แสดงรายการนอกช่วงวันที่ด้วย<small>เช่น จองที่พักหรือตั๋วล่วงหน้า</small></span></label>
+    </div>
+    <div class="sheet-actions"><div class="right"><button type="button" class="btn small" data-back>กลับ</button><button type="button" class="btn small primary" data-x>เสร็จ</button></div></div>`;
+}
+$("tp-body").addEventListener("click", e => {
+  const el = e.target.closest("[data-open],[data-new],[data-x],[data-back],[data-edit],[data-save],[data-del],[data-allin]"); if (!el) return;
+  const t = tpId ? tripOf(tpId) : null;
+  if (el.dataset.open) { tpView = "detail"; tpId = el.dataset.open; tpAll = false; }
+  else if (el.hasAttribute("data-new")) { tpView = "edit"; tpId = null; tpDel = 0; }
+  else if (el.hasAttribute("data-x")) { $("trips").hidden = true; render(); return; }
+  else if (el.hasAttribute("data-back")) { tpView = tpView === "edit" && t ? "detail" : "list"; tpDel = 0; }
+  else if (el.hasAttribute("data-edit")) { tpView = "edit"; tpDel = 0; }
+  else if (el.hasAttribute("data-allin")) { state.items.forEach(i => { if (!i.sample && isOut(i) && !i.trip && i.date >= t.start && i.date <= t.end) i.trip = t.id; }); save(); }
+  else if (el.hasAttribute("data-del")) {
+    if (!tpDel || Date.now() - tpDel > 3000) { tpDel = Date.now(); }
+    else { state.items.forEach(i => { if (i.trip === t.id) delete i.trip; }); state.trips = state.trips.filter(x => x.id !== t.id); save(); tpView = "list"; tpId = null; tpDel = 0; toast("ลบทริปแล้ว รายการยังอยู่ครบ"); }
+  }
+  else if (el.hasAttribute("data-save")) {
+    const name = $("tp-name").value.trim(); let s0 = $("tp-start").value, e0 = $("tp-end").value;
+    if (!name) return toast("ใส่ชื่อทริปก่อน"); if (!s0 || !e0) return toast("เลือกวันที่ให้ครบ"); if (e0 < s0) [s0, e0] = [e0, s0];
+    if (t) Object.assign(t, { name, start: s0, end: e0 }); else { const n = { id: uid(), name, start: s0, end: e0 }; state.trips.push(n); tpId = n.id; }
+    save(); tpView = "detail"; tpAll = false;
+  }
+  drawTrips();
+});
+$("tp-body").addEventListener("change", e => {
+  const el = e.target;
+  if (el.dataset.it) { const i = state.items.find(x => x.id === el.dataset.it); if (i) { if (el.checked) i.trip = tpId; else delete i.trip; save(); } drawTrips(); }
+  else if (el.hasAttribute("data-all")) { tpAll = el.checked; drawTrips(); }
+});
+$("trips").addEventListener("click", e => { if (e.target.id === "trips") { $("trips").hidden = true; render(); } });
+$("open-trips").onclick = () => openTrips();
+
 /* ============ 9) CSV: ส่งออก สำรอง นำเข้า ============ */
-const HEAD = ["วันที่", "เวลา", "ประเภท", "จำนวนเงิน", "ค่าธรรมเนียม", "ผู้รับ/ผู้โอน", "หมวด", "นับในยอด", "ธนาคาร", "เลขอ้างอิง", "บันทึก", "หารกี่คน", "ส่วนของเรา", "รหัส", "คืนค่าของรหัส", "ส่วนของเรา(กำหนดเอง)", "ใครต้องคืน", "เพื่อนที่คืน", "ไม่มีเงินโอนจริง", "จ่ายด้วยเงินจากรหัส", "จ่ายแทนใคร", "รวมเข้ากับรหัส", "ยอดสลิปเดิม(รวมบิล)"];
+const HEAD = ["วันที่", "เวลา", "ประเภท", "จำนวนเงิน", "ค่าธรรมเนียม", "ผู้รับ/ผู้โอน", "หมวด", "นับในยอด", "ธนาคาร", "เลขอ้างอิง", "บันทึก", "หารกี่คน", "ส่วนของเรา", "รหัส", "คืนค่าของรหัส", "ส่วนของเรา(กำหนดเอง)", "ใครต้องคืน", "เพื่อนที่คืน", "ไม่มีเงินโอนจริง", "จ่ายด้วยเงินจากรหัส", "จ่ายแทนใคร", "รวมเข้ากับรหัส", "ยอดสลิปเดิม(รวมบิล)", "ทริป"];
 function toCsv(rows) {
   const q = v => /[",\n]/.test(String(v)) ? `"${String(v).replace(/"/g, '""')}"` : String(v);
   const body = rows.sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time))
-    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt + (a.by ? ":" + Object.entries(a.by).map(([n, v]) => n + "=" + v).join(";") : "")).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || "", i.mergedInto || "", i.mergeBase != null ? i.mergeBase.toFixed(2) : ""].map(q).join(","));
+    .map(i => [i.date, i.time, i.type === "in" ? "รายรับ" : "รายจ่าย", i.amount.toFixed(2), (i.fee || 0).toFixed(2), i.to, CAT[i.cat].name, i.excluded ? "ไม่นับ" : "นับ", i.bank, i.ref, i.note, i.split || 1, eff(i).toFixed(2), i.id, isRefund(i) && (i.refundAlloc || []).length ? i.refundAlloc.map(a => a.id + ":" + a.amt + (a.by ? ":" + Object.entries(a.by).map(([n, v]) => n + "=" + v).join(";") : "")).join("|") : i.refundOf || "", i.mine > 0 ? i.mine.toFixed(2) : "", debtorsOf(i).map(d => d.name + ":" + d.amt).join("|"), i.friend || "", i.noCash ? "ใช่" : "", (i.passFrom || []).join("|"), i.passFor || "", i.mergedInto || "", i.mergeBase != null ? i.mergeBase.toFixed(2) : "", i.trip && tripOf(i.trip) ? [tripOf(i.trip).name, tripOf(i.trip).start, tripOf(i.trip).end].join("|") : ""].map(q).join(","));
   return [HEAD.join(","), ...body].join("\r\n");
 }
 async function saveFile(name, text) {
@@ -2276,7 +2362,7 @@ function parseCsv(text) {
 function importCsv(text) {
   const rows = parseCsv(text); if (rows.length < 2) return toast("ไฟล์นี้ไม่มีข้อมูล");
   const h = rows[0].map(s => s.trim()); const col = name => h.indexOf(name);
-  const ci = { d: col("วันที่"), t: col("เวลา"), ty: col("ประเภท"), a: col("จำนวนเงิน"), f: col("ค่าธรรมเนียม"), w: Math.max(col("ผู้รับ/ผู้โอน"), col("ผู้รับ")), c: col("หมวด"), x: col("นับในยอด"), b: col("ธนาคาร"), r: col("เลขอ้างอิง"), n: col("บันทึก"), sp: col("หารกี่คน"), id: col("รหัส"), rf: col("คืนค่าของรหัส"), mi: col("ส่วนของเรา(กำหนดเอง)"), dt: col("ใครต้องคืน"), fr: col("เพื่อนที่คืน"), nc: col("ไม่มีเงินโอนจริง"), pf: col("จ่ายด้วยเงินจากรหัส"), pw: col("จ่ายแทนใคร"), mi2: col("รวมเข้ากับรหัส"), mb: col("ยอดสลิปเดิม(รวมบิล)") };
+  const ci = { d: col("วันที่"), t: col("เวลา"), ty: col("ประเภท"), a: col("จำนวนเงิน"), f: col("ค่าธรรมเนียม"), w: Math.max(col("ผู้รับ/ผู้โอน"), col("ผู้รับ")), c: col("หมวด"), x: col("นับในยอด"), b: col("ธนาคาร"), r: col("เลขอ้างอิง"), n: col("บันทึก"), sp: col("หารกี่คน"), id: col("รหัส"), rf: col("คืนค่าของรหัส"), mi: col("ส่วนของเรา(กำหนดเอง)"), dt: col("ใครต้องคืน"), fr: col("เพื่อนที่คืน"), nc: col("ไม่มีเงินโอนจริง"), pf: col("จ่ายด้วยเงินจากรหัส"), pw: col("จ่ายแทนใคร"), mi2: col("รวมเข้ากับรหัส"), mb: col("ยอดสลิปเดิม(รวมบิล)"), tp: col("ทริป") };
   if (ci.d < 0 || ci.a < 0) return toast("ไฟล์นี้ไม่ใช่ CSV จาก SLIP฿SUM");
   if (state.items.some(i => i.sample)) state.items = state.items.filter(i => !i.sample);
   let added = 0, dup = 0;
@@ -2291,6 +2377,8 @@ function importCsv(text) {
     const gid = g("id");
     const it = { id: gid && !state.items.some(i => i.id === gid) ? gid : uid(), date, time: g("t"), type, amount, fee: parseFloat(g("f")) || 0, to: g("w"), from: "", cat, excluded: g("x") === "ไม่นับ", bank: g("b"), ref: g("r"), note: g("n"), split: Math.max(1, parseInt(g("sp")) || 1), mine: parseFloat(g("mi")) || 0, refundOf: g("rf").split("|")[0].split(":")[0], refundAlloc: /:/.test(g("rf")) ? g("rf").split("|").map(t => { const [id, a, by] = t.split(":"); const o = { id, amt: parseFloat(a) || 0 }; if (by) o.by = Object.fromEntries(by.split(";").map(kv => { const k = kv.lastIndexOf("="); return [kv.slice(0, k), parseFloat(kv.slice(k + 1)) || 0]; })); return o; }) : [], debtors: g("dt") ? g("dt").split("|").map(t => { const k = t.lastIndexOf(":"); return { name: t.slice(0, k), amt: parseFloat(t.slice(k + 1)) || 0 }; }).filter(d => d.name) : [], friend: g("fr"), noCash: g("nc") === "ใช่", passFrom: g("pf") ? g("pf").split("|") : [], passFor: g("pw"), ...(g("mi2") ? { mergedInto: g("mi2") } : {}), ...(g("mb") ? { mergeBase: parseFloat(g("mb")) } : {}), thumb: "", raw: "", check: false, sample: false };
     if (state.items.some(i => (it.ref && i.ref === it.ref) || (i.date === it.date && i.time === it.time && i.amount === it.amount && keyOf(i.to) === keyOf(it.to)))) { dup++; return; }
+    if (g("tp")) { const [tn, ts, te] = g("tp").split("|"); if (!state.trips) state.trips = [];
+      let t = state.trips.find(x => x.name === tn); if (!t) state.trips.push(t = { id: uid(), name: tn, start: ts || date, end: te || date }); it.trip = t.id; }
     state.items.push(it); added++;
   });
   save(); curYm = null; curWk = null; render();
